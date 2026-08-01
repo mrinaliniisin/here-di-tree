@@ -1,0 +1,19 @@
+# OS
+.DS_Store
+
+# Imported / exported family data — never commit personal data
+testdata.js
+*.ged
+*.gedcom
+*.b64
+family.*
+my-family*
+*.json
+!package.json
+
+# Local deploy config (edit password, share URL) — never commit
+config.js
+
+# Editor / deps
+node_modules/
+.vscode/
