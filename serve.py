@@ -12,7 +12,8 @@ PORT = int(sys.argv[1]) if len(sys.argv) > 1 else int(os.environ.get("PORT", "80
 # If GEDCOM_OUT is set, the app can POST its tree to /save.ged and we write it there.
 # (Browsers — especially Safari — can't write files directly, so the server does it.)
 GEDCOM_OUT = os.environ.get("GEDCOM_OUT", "").strip()
-# Nightly/on-demand backups: the app POSTs full-fidelity JSON to /backup?name=<file>.
+# Nightly/on-demand backups: the app POSTs a self-contained GEDCOM (photos embedded
+# inline, app state in a custom _HDOPTS tag) to /backup?name=<file>.ged.
 # Default location sits next to GEDCOM_OUT if set, else a folder in the served directory.
 BACKUP_DIR = os.environ.get("BACKUP_DIR", "").strip() or (
     os.path.join(os.path.dirname(os.path.abspath(GEDCOM_OUT)), "heredit-backups")
@@ -21,8 +22,8 @@ BACKUP_DIR = os.environ.get("BACKUP_DIR", "").strip() or (
 def safe_backup_name(raw):
     name = os.path.basename(urllib.parse.unquote(raw or ""))     # strip any path components
     name = re.sub(r"[^A-Za-z0-9._\- ]+", "", name).strip() or "backup"
-    if not name.lower().endswith(".json"):
-        name += ".json"
+    if not re.search(r"\.(ged|json)$", name, re.I):              # keep .ged / .json; default to .ged
+        name += ".ged"
     return name
 
 class Handler(http.server.SimpleHTTPRequestHandler):

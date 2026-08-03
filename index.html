@@ -1911,8 +1911,9 @@ function updateBackupInfo(){
 function backupNow(silent){
   if(location.protocol==="file:"){ if(!silent) alert("Backups need the app served by serve.py (not opened as a file://)."); return Promise.resolve(false); }
   const safe=(curTreeName()||"tree").replace(/[^\w\- ]+/g,"").trim().replace(/\s+/g,"_")||"tree";
-  const name=safe+"-"+todayStr()+".json";
-  return fetch("backup?name="+encodeURIComponent(name),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(state)})
+  const name=safe+"-"+todayStr()+".ged";
+  // Backup = a single self-contained GEDCOM: photos embedded inline, plus app state in _HDOPTS.
+  return fetch("backup?name="+encodeURIComponent(name),{method:"POST",headers:{"Content-Type":"text/plain"},body:toGedcom({embedMedia:true, appState:true})})
     .then(r=>{ if(r.ok){ markBackedUp(); if(!silent) toast("Backed up: "+name); return true; } if(!silent) toast("Backup endpoint unavailable — update serve.py"); return false; })
     .catch(()=>{ if(!silent) toast("Backup failed"); return false; });
 }
@@ -1923,7 +1924,7 @@ function maybeBackup(){
   backupNow(true);
 }
 document.getElementById("btnBackupNow").onclick=()=>backupNow(false);
-document.getElementById("btnRestoreBackup").onclick=()=>{ if(!editable){ toast("Unlock to restore"); return; } toast("Pick a backup .json"); document.getElementById("file").click(); };
+document.getElementById("btnRestoreBackup").onclick=()=>{ if(!editable){ toast("Unlock to restore"); return; } toast("Pick a backup .ged"); document.getElementById("file").click(); };
 document.getElementById("optBackup").addEventListener("change",e=>{ ensureOpts(); state.opts.backup=e.target.checked; save(); if(e.target.checked) maybeBackup(); });
 function initOptsUI(){
   ensureOpts(); const o=state.opts;
@@ -1989,12 +1990,31 @@ function download(name,text,mime){
   setTimeout(()=>URL.revokeObjectURL(a.href),2000);
   toast("Saved "+name);
 }
-function toGedcom(){
+// Map a photo (data: URL or file URL) to a GEDCOM FORM (file-format) code.
+function photoForm(photo){
+  const m=/^data:image\/([a-z0-9.+-]+)/i.exec(photo||"");
+  const ext=(m ? m[1] : ((photo||"").split(/[?#]/)[0].split(".").pop())).toLowerCase();
+  return ext==="jpeg" ? "jpg" : (/^(jpg|png|gif|bmp|webp)$/.test(ext) ? ext : "jpg");
+}
+// opts.embedMedia → embed each photo inline (as its data: URL) so a backup is one
+// self-contained file. opts.appState → stash app-only state (home person, view
+// options, theme) in a custom _HDOPTS tag that standard GEDCOM readers ignore,
+// so restoring a backup is fully faithful. Both are OFF for plain export / the
+// live save.ged mirror, keeping those standards-clean.
+function toGedcom(opts){
+  opts=opts||{};
   const idx={}; let n=0;
   Object.keys(state.people).forEach(id=>idx[id]="I"+(++n));
   let fn=0; const fidx={};
   Object.keys(state.unions).forEach(id=>fidx[id]="F"+(++fn));
-  let out=["0 HEAD","1 SOUR Here-Di-Tree","1 GEDC","2 VERS 5.5.1","2 FORM LINEAGE-LINKED","1 CHAR UTF-8"];
+  let out=["0 HEAD","1 SOUR Here-Di-Tree"];
+  if(opts.appState){
+    // Remap the home person to its GEDCOM xref — INDI ids are rewritten to @I#@ on export,
+    // so the internal id would dangle on restore.
+    const app={home:(idx[state.home]||null), seq:state.seq, theme:state.theme, abbrevSurname:!!state.abbrevSurname, opts:state.opts};
+    out.push("1 _HDOPTS "+JSON.stringify(app).replace(/\r?\n/g,""));
+  }
+  out.push("1 GEDC","2 VERS 5.5.1","2 FORM LINEAGE-LINKED","1 CHAR UTF-8");
   for(const id of Object.keys(state.people)){
     const p=state.people[id];
     out.push(`0 @${idx[id]}@ INDI`);
@@ -2003,6 +2023,11 @@ function toGedcom(){
     if(p.birth||p.birthPlace){ out.push("1 BIRT"); if(p.birth)out.push("2 DATE "+p.birth); if(p.birthPlace)out.push("2 PLAC "+p.birthPlace); }
     if(p.death||p.deathPlace||p.deathCause){ out.push("1 DEAT"); if(p.death)out.push("2 DATE "+p.death); if(p.deathPlace)out.push("2 PLAC "+p.deathPlace); if(p.deathCause)out.push("2 CAUS "+p.deathCause); }
     if(p.profession) out.push("1 OCCU "+p.profession);
+    if(opts.embedMedia && p.photo){
+      out.push("1 OBJE");
+      out.push("2 FILE "+String(p.photo).replace(/\r?\n/g,""));   // data: URL, single line
+      out.push("3 FORM "+photoForm(p.photo));
+    }
     const pu=parentUnion(id); if(pu) out.push(`1 FAMC @${fidx[pu.id]}@`);
     unionsOf(id).forEach(u=> out.push(`1 FAMS @${fidx[u.id]}@`));
   }
@@ -2021,21 +2046,26 @@ function toGedcom(){
   return out.join("\n");
 }
 function fromGedcom(text){
-  const people={}, unions={};
-  let cur=null, curType=null, sub=null;
+  const people={}, unions={}; const HEAD={};
+  let cur=null, curType=null, sub=null, appState=null;
   for(const raw of text.split(/\r?\n/)){
-    const line=raw.replace(/^﻿/,"").trim(); if(!line) continue;
-    const m=line.match(/^(\d+)\s+(@[^@]+@\s+)?(\S+)(?:\s([\s\S]*))?$/);
+    // NB: don't trim() — an embedded photo's FILE value (a data: URL) can be long,
+    // but strip the leading BOM and any trailing CR only.
+    const line=raw.replace(/^﻿/,"").replace(/\r$/,""); if(!line.trim()) continue;
+    const m=line.match(/^\s*(\d+)\s+(@[^@]+@\s+)?(\S+)(?:\s([\s\S]*))?$/);
     if(!m) continue;
-    const level=+m[1], xref=m[2]?m[2].trim().replace(/@/g,""):null, tag=m[3].toUpperCase(), val=(m[4]||"").trim();
+    const level=+m[1], xref=m[2]?m[2].trim().replace(/@/g,""):null, tag=m[3].toUpperCase(), rawVal=m[4]||"", val=rawVal.trim();
     if(level===0){
       sub=null; cur=null; curType=null;
       if(tag==="INDI" && xref){ cur=people[xref]={id:xref,given:"",surname:"",sex:"U",birth:"",death:"",living:true,note:"",profession:"",photo:"",birthPlace:"",deathPlace:"",deathCause:""}; curType="INDI"; }
       else if(tag==="FAM" && xref){ cur=unions[xref]={id:xref,a:null,b:null,children:[]}; curType="FAM"; }
+      else if(tag==="HEAD"){ cur=HEAD; curType="HEAD"; }
       continue;
     }
     if(!cur) continue;
-    if(curType==="INDI"){
+    if(curType==="HEAD"){
+      if(level===1 && tag==="_HDOPTS"){ try{ appState=JSON.parse(val); }catch(e){} }
+    } else if(curType==="INDI"){
       if(level===1){
         sub=null;
         if(tag==="NAME"){ const nm=val.match(/^([^\/]*)\/([^\/]*)\/?(.*)$/);
@@ -2044,10 +2074,12 @@ function fromGedcom(text){
         else if(tag==="BIRT"){ sub="BIRT"; }
         else if(tag==="DEAT"){ sub="DEAT"; cur.living=false; }
         else if(tag==="OCCU"){ cur.profession=val; }
+        else if(tag==="OBJE"){ sub="OBJE"; }
       } else if(level===2){
         if(tag==="DATE"){ if(sub==="BIRT")cur.birth=val; else if(sub==="DEAT")cur.death=val; }
         else if(tag==="PLAC"){ if(sub==="BIRT")cur.birthPlace=val; else if(sub==="DEAT")cur.deathPlace=val; }
         else if(tag==="CAUS"){ if(sub==="DEAT")cur.deathCause=val; }
+        else if(tag==="FILE" && sub==="OBJE" && !cur.photo){ cur.photo=rawVal.trim(); }   // embedded data: URL or file ref
       }
     } else if(curType==="FAM" && level===1){
       const ref=val.replace(/@/g,"").trim();
@@ -2058,7 +2090,16 @@ function fromGedcom(text){
   }
   // drop child refs to people that don't exist (defensive)
   Object.values(unions).forEach(u=>{ u.children=u.children.filter(c=>people[c]); if(u.a&&!people[u.a])u.a=null; if(u.b&&!people[u.b])u.b=null; });
-  return {people,unions,home:Object.keys(people)[0]||null,seq:100000,theme:state.theme,abbrevSurname:state.abbrevSurname};
+  const st={people,unions,home:Object.keys(people)[0]||null,seq:100000,theme:state.theme,abbrevSurname:state.abbrevSurname};
+  // Our own backups carry app-only state (home person, view options, theme) in _HDOPTS.
+  if(appState && typeof appState==="object"){
+    if(appState.home && people[appState.home]) st.home=appState.home;
+    if(typeof appState.seq==="number") st.seq=appState.seq;
+    if(appState.theme) st.theme=appState.theme;
+    if(typeof appState.abbrevSurname==="boolean") st.abbrevSurname=appState.abbrevSurname;
+    if(appState.opts && typeof appState.opts==="object") st.opts=appState.opts;
+  }
+  return st;
 }
 function toSVG(){
   ensureOpts();
