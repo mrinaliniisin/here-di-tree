@@ -146,8 +146,13 @@
   .acc-item.open .acc-body{display:block}
   .acc-body a{color:var(--accent)}
   .acc-body p{margin:0 0 8px}
-  .hint{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;color:var(--muted);font-size:15px;pointer-events:none;max-width:360px}
+  .hint{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;color:var(--muted);font-size:14px;pointer-events:none;max-width:420px}
   .hint b{color:var(--ink)}
+  .hint-title{font-size:19px;font-weight:600;color:var(--ink);margin-bottom:14px}
+  .hint-sub{margin-top:12px;font-size:13px}
+  .hint-or{display:flex;align-items:center;gap:10px;margin:20px 0 12px;color:var(--muted);font-size:12px}
+  .hint-or::before,.hint-or::after{content:"";flex:1;height:1px;background:var(--line)}
+  .sample-btns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
   #toast{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);background:#26221c;color:#fff;padding:8px 14px;border-radius:20px;font-size:13px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:40}
   #toast.show{opacity:.95}
   .zoomctl{display:flex;align-items:center;gap:3px}
@@ -307,8 +312,15 @@
       </g>
     </svg>
     <div class="hint" id="hint" style="display:none">
-      <button class="btn primary edit-only" id="btnAddCenter" style="font-size:15px;padding:11px 20px;pointer-events:auto">+ Add the first person</button>
-      <div style="margin-top:14px">Then click anyone in the tree to add parents, a partner, siblings or children.</div>
+      <div class="hint-title">Start your family tree 🌳</div>
+      <button class="btn primary" id="btnAddCenter" style="font-size:15px;padding:11px 20px;pointer-events:auto">+ Add the first person</button>
+      <div class="hint-sub">then click anyone to add parents, a partner, siblings or children.</div>
+      <div class="hint-or"><span>or explore a sample tree</span></div>
+      <div class="sample-btns">
+        <button class="btn" data-sample="friends" style="pointer-events:auto">👫 Friends</button>
+        <button class="btn" data-sample="got" style="pointer-events:auto">🐉 Game of Thrones</button>
+        <button class="btn" data-sample="tata" style="pointer-events:auto">🏛 Ratan Tata family</button>
+      </div>
     </div>
     <div id="pop"></div>
     <div id="toast"></div>
@@ -470,24 +482,9 @@ let LS_KEY = treeKey(treesIndex.cur);       // storage key of the CURRENTLY-load
 let state = load() || seed();
 
 function seed(){
-  // A small, fictional demo family so the app opens with something to look at.
-  const P=(id,given,surname,sex,opts)=>Object.assign({id,given,surname,sex,birth:"",death:"",living:true,note:"",profession:"",photo:"",birthPlace:"",deathPlace:"",deathCause:""},opts||{});
-  const people={};
-  [
-    P("p1","Arthur","Hayes","M",{birth:"1938",death:"2012",living:false,birthPlace:"Cardiff",deathPlace:"London",deathCause:"Heart failure"}),
-    P("p2","Eleanor","Hayes","F",{birth:"1941",death:"2019",living:false,birthPlace:"Cardiff"}),
-    P("p3","Diana","Hayes","F",{birth:"1966",profession:"Physician",birthPlace:"Bristol"}),
-    P("p4","Michael","Bennett","M",{birth:"1964",profession:"Architect",birthPlace:"Leeds"}),
-    P("p5","Sam","Bennett","U",{birth:"1992",birthPlace:"Bristol"}),
-    P("p6","Olivia","Bennett","F",{birth:"1995",profession:"Teacher"}),
-    P("p7","James","Cole","M",{birth:"1993"}),
-  ].forEach(p=>people[p.id]=p);
-  const unions={
-    u1:{id:"u1",a:"p1",b:"p2",children:["p3"]},
-    u2:{id:"u2",a:"p4",b:"p3",children:["p5","p6"]},
-    u3:{id:"u3",a:"p7",b:"p6",children:[]},
-  };
-  return {people,unions,home:"p5",seq:100,theme:"light",abbrevSurname:false,opts:defaultOpts()};
+  // Fresh start: an empty tree. The centre-of-canvas prompt lets you add the first
+  // person or load a sample family tree.
+  return {people:{},unions:{},home:null,seq:100,theme:"light",abbrevSurname:false,opts:defaultOpts()};
 }
 
 /* ---------- quick-load sample family trees (simplified for demo) ---------- */
@@ -631,6 +628,18 @@ function loadSample(key){
   treesIndex.cur=id; saveTreesIndex(); LS_KEY=treeKey(id);
   state=buildSample(key); ensureOpts();
   undoStack=[]; redoStack=[]; lastHist=null; selected=null; activeId=state.home;
+  save();
+  applyTheme(state.theme||"light"); document.getElementById("abbrevChk").checked=!!state.abbrevSurname;
+  initOptsUI(); updZlock(); updateUndoUI();
+  render(); requestAnimationFrame(()=>homeView());
+  toast('Loaded "'+s.name+'"');
+}
+// Load a sample into the CURRENT (empty) tree — used by the centre-of-canvas picker.
+function loadSampleHere(key){
+  const s=SAMPLES[key]; if(!s) return;
+  state=buildSample(key); ensureOpts();
+  undoStack=[]; redoStack=[]; lastHist=null; selected=null; activeId=state.home;
+  const t=treesIndex.list.find(t=>t.id===treesIndex.cur); if(t){ t.name=s.name; saveTreesIndex(); }   // name this tree after the sample
   save();
   applyTheme(state.theme||"light"); document.getElementById("abbrevChk").checked=!!state.abbrevSurname;
   initOptsUI(); updZlock(); updateUndoUI();
@@ -1582,6 +1591,7 @@ modalWrap.addEventListener("pointerdown",e=>{ if(e.target===modalWrap) document.
 
 /* ---------- toolbar ---------- */
 document.getElementById("btnAddCenter").onclick=()=>{ if(!editable) return; const first=!Object.keys(state.people).length; const id=addPerson({}); if(first){ state.home=id; activeId=id; } editPerson(id,"Add the first person"); };
+document.getElementById("hint").addEventListener("click",e=>{ const b=e.target.closest("button[data-sample]"); if(b) loadSampleHere(b.dataset.sample); });
 /* help + about modals */
 const helpWrap=document.getElementById("helpWrap"), aboutWrap=document.getElementById("aboutWrap");
 function openHelp(){ aboutWrap.classList.remove("open"); helpWrap._resetDrag&&helpWrap._resetDrag(); helpWrap.classList.add("open"); }
