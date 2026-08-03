@@ -36,8 +36,6 @@
   button.btn{font:inherit;font-size:13px;padding:6px 10px;border:1px solid var(--line);background:var(--ctl-bg);border-radius:8px;cursor:pointer;color:var(--ink)}
   button.btn:hover{background:var(--ctl-hover)}
   button.btn:disabled{opacity:.38;cursor:default}
-  :root[data-ro] .edit-only{display:none!important}
-  #btnLock.editing{color:var(--accent);border-color:var(--accent)}
   button.btn.danger-btn{color:#a3352b}
   button.btn.danger-btn:hover{background:#f4dcd8;border-color:#e0b4ac}
   button.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:transparent}
@@ -216,16 +214,24 @@
     <button class="btn" id="btnOptions">⚙ Options</button>
     <button class="btn" id="btnHelp">Help</button>
     <button class="btn" id="btnAbout">About</button>
-    <button class="btn" id="btnLock" title="Editing is locked — click to unlock">🔒 Read-only</button>
+    <button class="btn" id="btnShowTour" title="Replay the walkthrough">💡 Show Tutorial</button>
     <input type="file" id="file" accept=".json,.ged,.gedcom,application/json,text/plain">
   </header>
   <div id="optsPanel" hidden>
     <fieldset><legend>Family trees</legend>
       <div class="tree-row">
         <select id="optTreeSel" title="Switch family tree"></select>
-        <button class="btn edit-only" id="btnTreeNew" title="Create a new tree">＋ New</button>
-        <button class="btn edit-only" id="btnTreeRename" title="Rename current tree">Rename</button>
-        <button class="btn danger-btn edit-only" id="btnTreeDelete" title="Delete current tree">Delete</button>
+        <button class="btn" id="btnTreeNew" title="Create a new tree">＋ New</button>
+        <button class="btn" id="btnTreeRename" title="Rename current tree">Rename</button>
+        <button class="btn danger-btn" id="btnTreeDelete" title="Delete current tree">Delete</button>
+      </div>
+      <div class="tree-row" style="margin-top:7px">
+        <select id="optSampleSel" title="Load a sample tree into a new tab">
+          <option value="">＋ Load a sample tree…</option>
+          <option value="friends">Friends (TV)</option>
+          <option value="got">Game of Thrones</option>
+          <option value="tata">Ratan Tata family</option>
+        </select>
       </div>
     </fieldset>
     <fieldset><legend>Show on cards</legend>
@@ -443,9 +449,7 @@ function ensureOpts(){
     state.opts=Object.assign(d, state.opts);
   }
 }
-const LS_EDIT = "hd.unlocked";              // per-browser edit-unlock flag (soft gate for shared/read-only viewing)
-const EDIT_PASSWORD = (window.HD_CONFIG&&window.HD_CONFIG.editPassword) || "changeme";   // set via gitignored config.js
-let editable = false;                       // read-only by default; setEditable() flips it
+let editable = true;                        // app is always editable (read-only lock removed)
 
 /* ---------- multiple family trees ---------- */
 // Each tree is stored under its own localStorage key; a small registry tracks them + the current one.
@@ -484,6 +488,78 @@ function seed(){
     u3:{id:"u3",a:"p7",b:"p6",children:[]},
   };
   return {people,unions,home:"p5",seq:100,theme:"light",abbrevSurname:false,opts:defaultOpts()};
+}
+
+/* ---------- quick-load sample family trees (simplified for demo) ---------- */
+const SAMPLES = {
+  friends: { name:"Friends (TV)", home:"ross", people:[
+    ["jack","Jack","Geller","M"],["judy","Judy","Geller","F"],
+    ["ross","Ross","Geller","M"],["monica","Monica","Geller","F"],
+    ["carol","Carol","Willick","F"],["ben","Ben","Geller","M"],
+    ["rachel","Rachel","Green","F"],["emma","Emma","Geller-Green","F"],
+    ["chandler","Chandler","Bing","M"],["erica","Erica","Bing","F"],["jackb","Jack","Bing","M"],
+    ["charles","Charles","Bing","M"],["nora","Nora","Bing","F"],
+    ["phoebe","Phoebe","Buffay","F"],["ursula","Ursula","Buffay","F"],["mike","Mike","Hannigan","M"],
+    ["frank","Frank","Buffay","M"],["lily","Lily","Buffay","F"],
+    ["joey","Joey","Tribbiani","M"],["joseph","Joseph","Tribbiani","M"],["gloria","Gloria","Tribbiani","F"],
+    ["leonard","Dr. Leonard","Green","M"],["sandra","Sandra","Green","F"],["jill","Jill","Green","F"],["amy","Amy","Green","F"]
+  ], unions:[
+    ["jack","judy",["ross","monica"]],
+    ["ross","carol",["ben"]],
+    ["ross","rachel",["emma"]],
+    ["monica","chandler",["erica","jackb"]],
+    ["charles","nora",["chandler"]],
+    ["frank","lily",["phoebe","ursula"]],
+    ["mike","phoebe",[]],
+    ["joseph","gloria",["joey"]],
+    ["leonard","sandra",["rachel","jill","amy"]]
+  ]},
+  got: { name:"Game of Thrones", home:"jon", people:[
+    ["rickard","Rickard","Stark","M"],["lyarra","Lyarra","Stark","F"],
+    ["ned","Eddard (Ned)","Stark","M"],["brandon","Brandon","Stark","M"],["lyanna","Lyanna","Stark","F"],["benjen","Benjen","Stark","M"],
+    ["catelyn","Catelyn","Tully","F"],
+    ["robb","Robb","Stark","M"],["sansa","Sansa","Stark","F"],["arya","Arya","Stark","F"],["bran","Bran","Stark","M"],["rickon","Rickon","Stark","M"],
+    ["jon","Jon","Snow","M"],
+    ["hoster","Hoster","Tully","M"],["minisa","Minisa","Tully","F"],["lysa","Lysa","Tully","F"],["edmure","Edmure","Tully","M"],
+    ["aerys","Aerys II","Targaryen","M"],["rhaella","Rhaella","Targaryen","F"],
+    ["rhaegar","Rhaegar","Targaryen","M"],["viserys","Viserys","Targaryen","M"],["daenerys","Daenerys","Targaryen","F"],
+    ["drogo","Khal Drogo","","M"],
+    ["tywin","Tywin","Lannister","M"],["joanna","Joanna","Lannister","F"],
+    ["cersei","Cersei","Lannister","F"],["jaime","Jaime","Lannister","M"],["tyrion","Tyrion","Lannister","M"],
+    ["steffon","Steffon","Baratheon","M"],["cassana","Cassana","Baratheon","F"],
+    ["robert","Robert","Baratheon","M"],["stannis","Stannis","Baratheon","M"],["renly","Renly","Baratheon","M"],
+    ["joffrey","Joffrey","Baratheon","M"],["myrcella","Myrcella","Baratheon","F"],["tommen","Tommen","Baratheon","M"]
+  ], unions:[
+    ["rickard","lyarra",["brandon","ned","lyanna","benjen"]],
+    ["ned","catelyn",["robb","sansa","arya","bran","rickon"]],
+    ["rhaegar","lyanna",["jon"]],
+    ["hoster","minisa",["catelyn","lysa","edmure"]],
+    ["aerys","rhaella",["rhaegar","viserys","daenerys"]],
+    ["drogo","daenerys",[]],
+    ["tywin","joanna",["cersei","jaime","tyrion"]],
+    ["steffon","cassana",["robert","stannis","renly"]],
+    ["robert","cersei",["joffrey","myrcella","tommen"]]
+  ]},
+  tata: { name:"Ratan Tata family", home:"ratan", people:[
+    ["jamsetji","Jamsetji","Tata","M"],["hirabai","Hirabai","Tata","F"],
+    ["dorabji","Dorabji","Tata","M"],["ratanji","Ratanji","Tata","M"],["navajbai","Navajbai","Tata","F"],
+    ["naval","Naval","Tata","M"],["sooni","Sooni","Commissariat","F"],["simone","Simone","Tata","F"],
+    ["ratan","Ratan","Tata","M"],["jimmy","Jimmy","Tata","M"],["noel","Noel","Tata","M"],
+    ["aloo","Aloo","Mistry","F"],["leah","Leah","Tata","F"],["maya","Maya","Tata","F"],["neville","Neville","Tata","M"]
+  ], unions:[
+    ["jamsetji","hirabai",["dorabji","ratanji"]],
+    ["ratanji","navajbai",["naval"]],
+    ["naval","sooni",["ratan","jimmy"]],
+    ["naval","simone",["noel"]],
+    ["noel","aloo",["leah","maya","neville"]]
+  ]}
+};
+function buildSample(key){
+  const s=SAMPLES[key]; if(!s) return null;
+  const people={}, unions={};
+  s.people.forEach(([id,g,sur,sex])=>{ people[id]={id,given:g,surname:sur||"",sex:sex||"U",living:true,birth:"",death:"",note:"",profession:"",photo:"",birthPlace:"",deathPlace:"",deathCause:""}; });
+  s.unions.forEach(([a,b,kids],i)=>{ const uid="u"+(i+1); unions[uid]={id:uid,a:a||null,b:b||null,children:(kids||[]).filter(c=>people[c])}; });
+  return {people,unions,home:(people[s.home]?s.home:s.people[0][0]),seq:1000,theme:state.theme,abbrevSurname:false,opts:defaultOpts()};
 }
 
 function save(){ commitHistory(); try{ localStorage.setItem(LS_KEY, JSON.stringify(state)); }catch(e){} autoSaveGed(); }
@@ -536,7 +612,7 @@ function loadTreeInto(id, isNew){
   save();                                   // persist the freshly-loaded/created tree + mirror to disk
   applyTheme(state.theme||"light");
   document.getElementById("abbrevChk").checked = !!state.abbrevSurname;
-  initOptsUI(); updZlock(); applyReadOnlyUI(); updateUndoUI();
+  initOptsUI(); updZlock(); updateUndoUI();
   render(); requestAnimationFrame(()=>homeView());
 }
 function switchTree(id){ if(id!==treesIndex.cur && treesIndex.list.some(t=>t.id===id)) loadTreeInto(id,false); }
@@ -546,6 +622,20 @@ function newTree(name){
   treesIndex.list.push({id, name:(name||"New tree").trim()||"New tree"});
   loadTreeInto(id, true);
   toast('Created "'+curTreeName()+'"');
+}
+function loadSample(key){
+  const s=SAMPLES[key]; if(!s) return;
+  const id = "t"+Date.now().toString(36)+Math.floor(Math.random()*1e4).toString(36);
+  save();                                     // persist current tree
+  treesIndex.list.push({id, name:s.name});
+  treesIndex.cur=id; saveTreesIndex(); LS_KEY=treeKey(id);
+  state=buildSample(key); ensureOpts();
+  undoStack=[]; redoStack=[]; lastHist=null; selected=null; activeId=state.home;
+  save();
+  applyTheme(state.theme||"light"); document.getElementById("abbrevChk").checked=!!state.abbrevSurname;
+  initOptsUI(); updZlock(); updateUndoUI();
+  render(); requestAnimationFrame(()=>homeView());
+  toast('Loaded "'+s.name+'"');
 }
 function renameTree(name){
   if(!editable) return;
@@ -565,7 +655,7 @@ function deleteTree(){
   state = load() || emptyState(); ensureOpts();
   undoStack=[]; redoStack=[]; lastHist=null; selected=null; activeId=state.home||null;
   applyTheme(state.theme||"light"); document.getElementById("abbrevChk").checked=!!state.abbrevSurname;
-  initOptsUI(); updZlock(); applyReadOnlyUI(); updateUndoUI();
+  initOptsUI(); updZlock(); updateUndoUI();
   render(); requestAnimationFrame(()=>homeView());
   toast('Deleted "'+gone+'"');
 }
@@ -1506,7 +1596,6 @@ const TOUR=[
   {el:"#stage", title:"Your canvas", body:"<b>Drag</b> anywhere to pan and <b>scroll</b> to zoom. <b>Click a person's card</b> to open its menu — add a parent, partner, brother/sister, or child."},
   {el:"#optTreeView", title:"Tree views", body:"Switch between <b>Full</b> (everyone), <b>Partial</b> (a neighbourhood you navigate by clicking a card to re-centre), and <b>Multiple</b> (a tidy forest that splits cross-links)."},
   {el:".zoomctl", title:"Zoom", body:"Use <b>−</b>/<b>+</b> or scroll. <b>Double-click the percentage</b> to type an exact zoom, and 🔓 locks the zoom level."},
-  {el:"#btnLock", title:"Read-only by default", body:"The app opens <b>locked</b> so anyone you share it with can look but not touch. Click here and enter the password to start editing."},
   {el:"#btnOptions", title:"Options", body:"<b>Multiple family trees</b>, nightly <b>backups</b>, generation <b>names &amp; colours</b>, sharing, and GEDCOM/JSON <b>import &amp; export</b> all live here."},
   {el:"#btnHelp", title:"Help &amp; shortcuts", body:"Tips and keyboard shortcuts (<kbd>C</kbd>/<kbd>P</kbd>/<kbd>H</kbd>/<kbd>B</kbd> add relatives, <kbd>E</kbd> edit, <kbd>⌘Z</kbd> undo…). Press <kbd>?</kbd> anytime — and re-run this tour from here."},
   {el:null, title:"You're all set! 🎉", body:"Unlock editing, then click any card to start adding relatives. Your tree auto-saves in this browser."}
@@ -1551,28 +1640,7 @@ tourTip.addEventListener("click",e=>{ const b=e.target.closest("button"); if(!b)
 });
 window.addEventListener("resize",()=>{ if(tourWrap.classList.contains("open")) showTourStep(); });
 document.getElementById("btnTour").onclick=startTour;
-/* ---------- read-only lock (password from config.js, default "changeme") ---------- */
-const btnLock=document.getElementById("btnLock");
-function applyReadOnlyUI(){
-  // NOTE: [data-ro] matches on attribute *presence*, so it must be absent (not "") when editing
-  if(editable) delete document.documentElement.dataset.ro; else document.documentElement.dataset.ro="1";  // CSS hides .edit-only controls when read-only
-  btnLock.classList.toggle("editing", editable);
-  btnLock.textContent = editable ? "✏️ Editing" : "🔒 Read-only";
-  btnLock.title = editable ? "Editing is on — click to lock" : "Editing is locked — click to unlock";
-}
-function setEditable(v){
-  editable=!!v;
-  try{ localStorage.setItem(LS_EDIT, editable?"1":"0"); }catch(e){}
-  if(!editable){ hidePop(); modalWrap.classList.remove("open"); optsPanel.hidden=true; }
-  applyReadOnlyUI(); updateUndoUI(); render();
-}
-btnLock.onclick=()=>{
-  if(editable){ setEditable(false); toast("Read-only — editing locked"); return; }
-  const pw=prompt("Enter password to enable editing:");
-  if(pw===null) return;                        // cancelled
-  if(pw===EDIT_PASSWORD){ setEditable(true); toast("Editing enabled"); }
-  else alert("Incorrect password — still read-only.");
-};
+document.getElementById("btnShowTour").onclick=startTour;
 document.getElementById("aboutClose").onclick=()=>aboutWrap.classList.remove("open");
 [helpWrap,aboutWrap].forEach(w=>w.addEventListener("pointerdown",e=>{ if(e.target===w) w.classList.remove("open"); }));
 aboutWrap.querySelectorAll(".acc-head").forEach(h=>h.onclick=()=>h.parentElement.classList.toggle("open"));
@@ -1650,6 +1718,7 @@ document.getElementById("optTreeSel").addEventListener("change",e=>switchTree(e.
 document.getElementById("btnTreeNew").onclick=()=>{ if(!editable)return; const n=prompt("Name for the new family tree:","New tree"); if(n!==null) newTree(n); };
 document.getElementById("btnTreeRename").onclick=()=>{ if(!editable)return; const n=prompt("Rename this family tree:",curTreeName()); if(n!==null) renameTree(n); };
 document.getElementById("btnTreeDelete").onclick=deleteTree;
+document.getElementById("optSampleSel").addEventListener("change",e=>{ const k=e.target.value; e.target.value=""; if(k) loadSample(k); });
 /* ---------- backups (nightly + on demand, written to disk by serve.py) ---------- */
 const LS_BACKUP="hd.backup";               // { treeId: "YYYY-MM-DD" } last backup date per tree
 function todayStr(){ const d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
@@ -1926,8 +1995,6 @@ window.addEventListener("resize",()=>applyView());
 /* ---------- boot ---------- */
 ensureOpts();
 applyTheme(state.theme||"light");
-editable = localStorage.getItem(LS_EDIT)==="1";   // read-only unless this browser was unlocked
-applyReadOnlyUI();
 initOptsUI();
 updZlock();
 render();
