@@ -90,7 +90,8 @@
   .seg label.on{background:var(--accent);color:#fff}
   .chk{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink)}
   .photo-row{display:flex;align-items:center;gap:10px}
-  .photo-preview{width:54px;height:54px;border-radius:50%;border:1px solid var(--line);background:var(--dot) center/cover no-repeat;flex:0 0 auto;display:flex;align-items:center;justify-content:center;font-size:20px;color:var(--muted)}
+  .photo-preview{width:80px;height:80px;border-radius:50%;border:1px solid var(--line);background:var(--dot) center/cover no-repeat;flex:0 0 auto;display:flex;align-items:center;justify-content:center;font-size:30px;color:var(--muted);cursor:pointer;transition:border-color .15s}
+  .photo-preview:hover{border-color:var(--accent)}
   .theme-sel{font:inherit;font-size:13px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--ctl-bg);color:var(--ink)}
   .hdr-chk{display:flex;align-items:center;gap:5px;font-size:13px;color:var(--ink);cursor:pointer;user-select:none;white-space:nowrap}
   #optsPanel{display:flex;flex-wrap:wrap;gap:14px;padding:10px 12px;background:var(--panel);border-bottom:1px solid var(--line);align-items:flex-start;z-index:4}
@@ -350,7 +351,7 @@
     <div class="field">
       <label>Photo</label>
       <div class="photo-row">
-        <div class="photo-preview" id="mPhotoPrev">🙂</div>
+        <div class="photo-preview" id="mPhotoPrev" title="Click to choose a photo">👤</div>
         <button class="btn" type="button" id="mPhotoBtn">Choose…</button>
         <button class="btn" type="button" id="mPhotoClear">Remove</button>
         <input type="file" id="mPhotoFile" accept="image/*">
@@ -1502,10 +1503,10 @@ function renderPhotoPrev(){
   const clr=document.getElementById("mPhotoClear");
   const btn=document.getElementById("mPhotoBtn");
   if(editPhoto){
-    el.style.backgroundImage=`url(${editPhoto})`; el.textContent=""; el.style.display="";
+    el.style.backgroundImage=`url(${editPhoto})`; el.textContent="";
     clr.style.display=""; btn.textContent="Change…";
   } else {
-    el.style.display="none";            // no photo → no empty circle
+    el.style.backgroundImage=""; el.textContent="👤";   // always show a clickable placeholder avatar
     clr.style.display="none"; btn.textContent="Choose…";
   }
 }
@@ -1546,10 +1547,11 @@ function loadImageResized(file, max, cb){
   r.readAsDataURL(file);
 }
 document.getElementById("mPhotoBtn").onclick=()=>document.getElementById("mPhotoFile").click();
+document.getElementById("mPhotoPrev").onclick=()=>document.getElementById("mPhotoFile").click();   // click the avatar to upload
 document.getElementById("mPhotoClear").onclick=()=>{ editPhoto=null; renderPhotoPrev(); };
 document.getElementById("mPhotoFile").addEventListener("change",e=>{
   const f=e.target.files[0]; if(!f) return;
-  loadImageResized(f,180,url=>{ editPhoto=url; renderPhotoPrev(); });
+  loadImageResized(f,256,url=>{ editPhoto=url; renderPhotoPrev(); });   // 256px square-ish — crisp at Gravatar (80px) display size
   e.target.value="";
 });
 function setSeg(v){
