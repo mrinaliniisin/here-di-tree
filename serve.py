@@ -32,6 +32,12 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.send_header("Expires", "0")
         super().end_headers()
 
+    def do_GET(self):
+        if self.path.split("?")[0].rstrip("/") == "/backup-dir":
+            self.send_response(200); self.send_header("Content-Type", "text/plain"); self.end_headers()
+            self.wfile.write(BACKUP_DIR.encode()); return
+        return super().do_GET()
+
     def do_POST(self):
         route = self.path.split("?")[0].rstrip("/")
         if route == "/save.ged" and GEDCOM_OUT:

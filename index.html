@@ -220,7 +220,7 @@
     <button class="btn" id="btnOptions">⚙ Options</button>
     <button class="btn" id="btnHelp">Help</button>
     <button class="btn" id="btnAbout">About</button>
-    <button class="btn" id="btnShowTour" title="Replay the walkthrough">💡 Show Tutorial</button>
+    <button class="btn" id="btnShowTour" title="Show Tutorial">💡</button>
     <input type="file" id="file" accept=".json,.ged,.gedcom,application/json,text/plain">
   </header>
   <div id="optsPanel" hidden>
@@ -1796,11 +1796,14 @@ const LS_BACKUP="hd.backup";               // { treeId: "YYYY-MM-DD" } last back
 function todayStr(){ const d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
 function readBackupMap(){ try{ return JSON.parse(localStorage.getItem(LS_BACKUP)||"{}"); }catch(e){ return {}; } }
 function markBackedUp(){ const m=readBackupMap(); m[treesIndex.cur]=todayStr(); try{ localStorage.setItem(LS_BACKUP, JSON.stringify(m)); }catch(e){} updateBackupInfo(); }
+let backupDir="";
 function updateBackupInfo(){
   const el=document.getElementById("backupInfo"); if(!el) return;
   if(location.protocol==="file:"){ el.textContent="Backups need the served app (not opened as a file)."; return; }
   const last=readBackupMap()[treesIndex.cur];
-  el.textContent=(last?"Last backup: "+last:"No backup yet for this tree.")+" — saved to the server's backups folder.";
+  const render=()=>{ el.innerHTML=(last?"Last backup: "+esc(last):"No backup yet for this tree.")+"<br>Saved to: <b>"+esc(backupDir||"the server's backups folder")+"</b>"; };
+  render();
+  if(!backupDir){ fetch("backup-dir").then(r=>r.ok?r.text():"").then(t=>{ if(t){ backupDir=t.trim(); render(); } }).catch(()=>{}); }
 }
 function backupNow(silent){
   if(location.protocol==="file:"){ if(!silent) alert("Backups need the app served by serve.py (not opened as a file://)."); return Promise.resolve(false); }
