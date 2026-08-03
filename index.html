@@ -1152,11 +1152,11 @@ function makeNodeG(id, x, y, opts){
   g.setAttribute("transform",`translate(${x},${y})`);
   if(state.opts.genColors!==false){                          // colour by generation (fill 30% + solid border)
     const c=genColor(id); g.style.setProperty("--card-fill",c); g.style.setProperty("--card-stroke",c); g.style.setProperty("--card-fo",".3");
-  } else {                                                    // colour by sex (original scheme)
+  } else {                                                    // colour by sex — subtle: near-neutral fill, gender carried by the border, so photos stand out
     const sx=p.sex;
     g.style.setProperty("--card-fill", sx==="M"?"var(--male)":sx==="F"?"var(--female)":"var(--unknown)");
     g.style.setProperty("--card-stroke", sx==="M"?"var(--male-line)":sx==="F"?"var(--female-line)":"var(--unknown-line)");
-    g.style.setProperty("--card-fo","1");
+    g.style.setProperty("--card-fo",".22");
   }
   g.dataset.id=id;
   const hasPhoto = !!p.photo, tx = hasPhoto ? 62 : 14;
