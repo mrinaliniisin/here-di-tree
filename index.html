@@ -542,8 +542,10 @@ const SAMPLES = {
     // Fraser
     ["brian","Brian","Fraser","M"],["jamie","Jamie","Fraser","M"],["jenny","Jenny","Fraser","F"],
     ["ian","Ian","Murray","M"],["youngjamie","Young Jamie","Murray","M"],["maggiem","Maggie","Murray","F"],["youngian","Young Ian","Murray","M"],
-    // Claire & Frank
+    // Claire & Frank — plus the Randall line: Frank descends from Alex & Mary,
+    // and Black Jack married Mary (taking his brother Alex's child as his own name)
     ["claire","Claire","Beauchamp","F"],["frank","Frank","Randall","M"],
+    ["jack","Jonathan (Black Jack)","Randall","M"],["alex","Alexander","Randall","M"],["mary","Mary","Hawkins","F"],
     // Jamie's other unions
     ["laoghaire","Laoghaire","MacKimmie","F"],["marsali","Marsali","MacKimmie","F"],["joan","Joan","MacKimmie","F"],
     ["fergus","Fergus","Fraser","M"],["germain","Germain","Fraser","M"],
@@ -556,6 +558,8 @@ const SAMPLES = {
     ["jenny","ian",["youngjamie","maggiem","youngian"]],
     ["jamie","claire",["brianna"]],
     ["frank","claire",[]],
+    ["alex","mary",["frank"]],
+    ["jack","mary",[]],
     ["jamie","laoghaire",[]],
     ["laoghaire",null,["marsali","joan"]],
     ["jamie","geneva",["william"]],
@@ -626,23 +630,46 @@ function makeInitialAvatar(text, bg, fg){
     return c.toDataURL("image/png");
   }catch(e){ return ""; }
 }
+// Per-tree avatar palette [bg, fg] — keep in sync with tools/gen_sample_avatars.py,
+// which renders the committed sample-avatars/<key>/<id>.png files in this same style.
+const SAMPLE_AV={
+  friends:["#C0553B","#FFF3EC"], outlander:["#2E6E6A","#EAF6F4"],
+  got:["#3B4A5A","#EAF0F6"], tata:["#6A4E9C","#F1EBFA"], simpsons:["#FED90F","#5A3D00"]
+};
+function avatarInitials(given,sur){
+  const g=(given||"").trim(), s=(sur||"").trim();
+  if(g&&s) return (g[0]+s[0]).toUpperCase();
+  if(g) return g.slice(0,2).toUpperCase();
+  return "?";
+}
 function buildSample(key){
   const s=SAMPLES[key]; if(!s) return null;
   const people={}, unions={};
   s.people.forEach(([id,g,sur,sex])=>{ people[id]={id,given:g,surname:sur||"",sex:sex||"U",living:true,birth:"",death:"",note:"",profession:"",photo:"",birthPlace:"",deathPlace:"",deathCause:""}; });
-  if(s.avatars) Object.values(people).forEach(p=>{ const t=(p.given||"?").slice(0,2); p.photo=makeInitialAvatar(t.charAt(0).toUpperCase()+t.slice(1).toLowerCase(), "#FED90F", "#5a3d00"); });
+  // Every demo tree gets a generated initials avatar so it renders even on file:// (and
+  // as a fallback if the committed image can't be fetched). probeSamplePhotos() then
+  // swaps in the committed sample-avatars file when the app is served.
+  const pal=SAMPLE_AV[key]||["#8A8378","#FFFFFF"];
+  Object.values(people).forEach(p=>{ p.photo=makeInitialAvatar(avatarInitials(p.given,p.surname), pal[0], pal[1]); });
   s.unions.forEach(([a,b,kids],i)=>{ const uid="u"+(i+1); unions[uid]={id:uid,a:a||null,b:b||null,children:(kids||[]).filter(c=>people[c])}; });
   return {people,unions,home:(people[s.home]?s.home:s.people[0][0]),seq:1000,theme:state.theme,abbrevSurname:false,opts:defaultOpts()};
 }
-// If the user has supplied real images in the gitignored /sample-photos folder,
-// use sample-photos/<id>.png; otherwise the generated avatar stays. Local-only, never committed.
+// When served, swap the in-memory avatar for the committed sample-avatars/<key>/<id>.png
+// file (so the demo trees use real image files from the repo). A real character still in
+// the gitignored sample-photos/<id>.jpg (Simpsons only) always wins if the user has one.
 function probeSamplePhotos(key){
-  const s=SAMPLES[key]; if(!s||!s.avatars||location.protocol==="file:") return;
+  const s=SAMPLES[key]; if(!s||location.protocol==="file:") return;
+  const realApplied=new Set();
   s.people.forEach(([id])=>{
     if(!state.people[id]) return;
-    const url="sample-photos/"+id+".jpg", img=new Image();
-    img.onload=()=>{ if(state.people[id]){ state.people[id].photo=url; render(); } };
-    img.src=url;
+    const av="sample-avatars/"+key+"/"+id+".png", ai=new Image();
+    ai.onload=()=>{ if(state.people[id] && !realApplied.has(id)){ state.people[id].photo=av; render(); } };
+    ai.src=av;
+    if(s.avatars){   // this sample may have local copyrighted stills — they win over the placeholder
+      const url="sample-photos/"+id+".jpg", img=new Image();
+      img.onload=()=>{ if(state.people[id]){ realApplied.add(id); state.people[id].photo=url; render(); } };
+      img.src=url;
+    }
   });
 }
 
