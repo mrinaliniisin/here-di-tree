@@ -1222,7 +1222,7 @@ function buildSexLegend(){
   el.innerHTML='<h4>Sex</h4>'+h;
   el.style.display="";
 }
-// Summary of the clicked person (their parents + children), shown above the legends.
+// Summary of the clicked person (their parents, siblings and children), shown above the legends.
 // Driven by `selected`, so openPop() showing it and hidePop() clearing it both just re-render.
 function buildPersonInfo(){
   const el=document.getElementById("personInfo"); if(!el) return;
@@ -1232,23 +1232,21 @@ function buildPersonInfo(){
   const nm=x=>esc(fullNameRaw(state.people[x]));
   const pu=parentUnion(id), parents=[];
   if(pu){ [pu.a,pu.b].forEach(x=>{ if(x&&state.people[x]) parents.push(x); }); }
+  // Siblings: anyone sharing either parent (full or half), excluding self.
+  const sibs=[];
+  if(pu) [pu.a,pu.b].filter(x=>x&&state.people[x]).forEach(par=>
+    unionsOf(par).forEach(u=>u.children.forEach(c=>{ if(c!==id && state.people[c] && !sibs.includes(c)) sibs.push(c); })));
+  // Children across all this person's unions.
   const kids=[];
   unionsOf(id).forEach(u=>u.children.forEach(c=>{ if(state.people[c] && !kids.includes(c)) kids.push(c); }));
-  // Third line is Children; but if this person has none, show their siblings instead
-  // (anyone sharing either parent — full or half).
-  let lbl="Children", rel=kids;
-  if(!kids.length){
-    const sibs=[];
-    if(pu) [pu.a,pu.b].filter(x=>x&&state.people[x]).forEach(par=>
-      unionsOf(par).forEach(u=>u.children.forEach(c=>{ if(c!==id && state.people[c] && !sibs.includes(c)) sibs.push(c); })));
-    lbl="Siblings"; rel=sibs;
-  }
-  const list=arr=> arr.length ? arr.map(nm).join(", ") : "—";
+  const list=arr=> arr.map(nm).join(", ");
+  const row=(lbl,arr)=> arr.length ? `<div class="pi-row"><span class="pi-lbl">${lbl}:</span> ${list(arr)}</div>` : "";
   el.innerHTML =
     `<h4>Selected</h4>`+
     `<div class="pi-name">${esc(fullNameRaw(p))}</div>`+
-    `<div class="pi-row"><span class="pi-lbl">Parents:</span> ${list(parents)}</div>`+
-    `<div class="pi-row"><span class="pi-lbl">${lbl}:</span> ${list(rel)}</div>`;
+    `<div class="pi-row"><span class="pi-lbl">Parents:</span> ${parents.length?list(parents):"—"}</div>`+
+    row("Siblings", sibs)+
+    row("Children", kids);
   el.style.display="";
 }
 // Options → Generation names editor (rows keyed by offset-from-home; blank = auto label)
@@ -1304,7 +1302,7 @@ function render(){
       const barY = Math.min(...cs.map(p=>p.y)) - 22;
       line(fx,fy,fx,barY,"parent");                 // drop from family point
       const xsC=cs.map(p=>p.x+NODE_W/2);
-      line(Math.min(...xsC),barY,Math.max(...xsC),barY,"parent"); // sibling bar
+      line(Math.min(fx,...xsC),barY,Math.max(fx,...xsC),barY,"parent"); // sibling bar — span to the parents' drop-point so an off-set child (e.g. one who is also a partner elsewhere) stays connected
       cs.forEach(p=> line(p.x+NODE_W/2,barY,p.x+NODE_W/2,p.y,"parent") ); // to each child
     }
   }
@@ -1446,7 +1444,7 @@ function computeLayoutMultiple(){
   layerConn.innerHTML="";
   coupleConns.forEach(c=>{ const y=(c.a.y+c.b.y)/2+NODE_H/2; const x1=Math.min(c.a.x,c.b.x)+NODE_W/2, x2=Math.max(c.a.x,c.b.x)+NODE_W/2; line(x1,y,x2,y,"partner"); });
   familyConns.forEach(f=>{ let fx,fy; if(f.part){ fx=((f.self.x+NODE_W/2)+(f.part.x+NODE_W/2))/2; fy=(f.self.y+f.part.y)/2+NODE_H/2; } else { fx=f.self.x+NODE_W/2; fy=f.self.y+NODE_H/2; }
-    const cs=f.kids, barY=Math.min(...cs.map(i=>i.y))-22; line(fx,fy,fx,barY,"parent"); const xs=cs.map(i=>i.x+NODE_W/2); line(Math.min(...xs),barY,Math.max(...xs),barY,"parent"); cs.forEach(i=>line(i.x+NODE_W/2,barY,i.x+NODE_W/2,i.y,"parent")); });
+    const cs=f.kids, barY=Math.min(...cs.map(i=>i.y))-22; line(fx,fy,fx,barY,"parent"); const xs=cs.map(i=>i.x+NODE_W/2); line(Math.min(fx,...xs),barY,Math.max(fx,...xs),barY,"parent"); cs.forEach(i=>line(i.x+NODE_W/2,barY,i.x+NODE_W/2,i.y,"parent")); });
   barConns.forEach(cs=>{ const barY=Math.min(...cs.map(i=>i.y))-22; const xs=cs.map(i=>i.x+NODE_W/2);   // parentless sibling bar (no parent drop)
     line(Math.min(...xs),barY,Math.max(...xs),barY,"parent"); cs.forEach(i=>line(i.x+NODE_W/2,barY,i.x+NODE_W/2,i.y,"parent")); });
 }
@@ -2313,7 +2311,11 @@ function kbHighlightOrAdd(ids, addFn, label, title){
   else if(editable){ const c=addFn(); if(c) editPerson(c, title); }    // add — only when unlocked
 }
 function kbParents(id){ const pu=parentUnion(id), ps=pu?[pu.a,pu.b].filter(Boolean):[]; kbHighlightOrAdd(ps, ()=>addParent(id), ps.length>1?"Parents":"Parent", "Add parent"); }
-function kbSibling(id){ const pu=parentUnion(id), sb=pu?pu.children.filter(c=>c!==id):[]; kbHighlightOrAdd(sb, ()=>addSibling(id), sb.length>1?"Siblings":"Sibling", "Add brother/sister"); }
+function kbSibling(id){
+  if(editable){ const c=addSibling(id); hidePop(); editPerson(c,"Add brother/sister"); return; }   // B always adds a new sibling (like C adds a child), even when siblings already exist
+  const pu=parentUnion(id), sb=pu?pu.children.filter(c=>c!==id):[];
+  kbHighlightOrAdd(sb, ()=>addSibling(id), sb.length>1?"Siblings":"Sibling", "Add brother/sister"); // read-only tree: navigate to existing siblings
+}
 function kbPartner(id){ const u=unionsOf(id).find(x=>partnerOf(x,id)), partner=u?partnerOf(u,id):null; if(partner) openPop(partner); else if(editable){ const c=addPartner(id); hidePop(); editPerson(c,"Add partner"); } }
 window.addEventListener("keydown",e=>{
   const typing=/^(input|textarea|select)$/i.test(e.target.tagName);
