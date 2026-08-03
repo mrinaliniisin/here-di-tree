@@ -535,36 +535,82 @@ const SAMPLES = {
     ["frankjr","alice",["fjj","leslie","chandlerb"]],
     ["mike","phoebe",[]]
   ]},
+  // Expanded from a fan-made "complete" Outlander tree. Covers every major branch with
+  // its canonical members. A few of the reference's deepest/ambiguous bits are compressed
+  // or omitted: the multi-generation Randall descent to Frank (collapsed to 2 gens), the
+  // Buccleigh MacKenzie / Master Raymond time-traveler ancestry, and purely speculative
+  // (dashed) links. Some polygamous MacKenzie/Cameron ties are simplified to a main line.
   outlander: { name:"Outlander (TV)", home:"brianna", people:[
-    // MacKenzie grandparents
-    ["jacob","Jacob","MacKenzie","M"],
-    ["colum","Colum","MacKenzie","M"],["dougal","Dougal","MacKenzie","M"],["jocasta","Jocasta","MacKenzie","F"],["ellen","Ellen","MacKenzie","F"],
-    // Fraser
+    // MacKenzie of Leoch — Jacob's clan
+    ["jacob","Jacob","MacKenzie","M"],["anneg","Anne","Grant","F"],
+    ["colum","Colum","MacKenzie","M"],["letitia","Letitia","Chisholm","F"],["hamish","Hamish","MacKenzie","M"],
+    ["dougal","Dougal","MacKenzie","M"],["maura","Maura","Grant","F"],
+    ["margm","Margaret","MacKenzie","F"],["mollym","Molly","MacKenzie","F"],["eleanorm","Eleanor","MacKenzie","F"],["tabitha","Tabitha","MacKenzie","F"],
+    ["jocasta","Jocasta","MacKenzie","F"],["hectorc","Hector","Cameron","M"],["johncam","John","Cameron","M"],["duncani","Duncan","Innes","M"],
+    ["clementina","Clementina","Cameron","F"],["seonag","Seonag","Cameron","F"],["morna","Morna","Cameron","F"],
+    ["ellen","Ellen","MacKenzie","F"],
+    // Fraser of Lovat
+    ["lovat","Simon (Lord Lovat)","Fraser","M"],["mgrant","Margaret","Grant","F"],
     ["brian","Brian","Fraser","M"],["jamie","Jamie","Fraser","M"],["jenny","Jenny","Fraser","F"],
-    ["ian","Ian","Murray","M"],["youngjamie","Young Jamie","Murray","M"],["maggiem","Maggie","Murray","F"],["youngian","Young Ian","Murray","M"],
-    // Claire & Frank — plus the Randall line: Frank descends from Alex & Mary,
-    // and Black Jack married Mary (taking his brother Alex's child as his own name)
-    ["claire","Claire","Beauchamp","F"],["frank","Frank","Randall","M"],
+    // Murray — Jenny & Ian's children
+    ["ian","Ian","Murray","M"],
+    ["youngjamie","Young Jamie","Murray","M"],["maggiem","Maggie","Murray","F"],["kitty","Kitty","Murray","F"],
+    ["michaelm","Michael","Murray","M"],["janetm","Janet","Murray","F"],["youngian","Young Ian","Murray","M"],["caitlinm","Caitlin","Murray","F"],
+    ["emily","Emily","Wakyoteyehs","F"],["rachelh","Rachel","Hunter","F"],
+    // Claire's family
+    ["claire","Claire","Beauchamp","F"],["henryb","Henry","Beauchamp","M"],["juliab","Julia","Beauchamp","F"],["lamb","Quentin (Lamb)","Beauchamp","M"],
+    // Randall line — Frank descends (generations compressed) from Alex & Mary; Black Jack married Mary
+    ["frank","Frank","Randall","M"],["jedward","Jonathan Edward","Randall","M"],["nora","Nora","Sheffield","F"],
     ["jack","Jonathan (Black Jack)","Randall","M"],["alex","Alexander","Randall","M"],["mary","Mary","Hawkins","F"],
+    ["denysari","Denys Alexander","Randall Isaacs","M"],["sarahd","Sarah","Densholm","F"],
     // Jamie's other unions
     ["laoghaire","Laoghaire","MacKimmie","F"],["marsali","Marsali","MacKimmie","F"],["joan","Joan","MacKimmie","F"],
-    ["fergus","Fergus","Fraser","M"],["germain","Germain","Fraser","M"],
+    ["fergus","Fergus","Fraser","M"],["germain","Germain","Fraser","M"],["joanf","Joan","Fraser","F"],["felicite","Felicite","Fraser","F"],["henric","Henri-Christian","Fraser","M"],
+    // Dunsany / Grey / Ellesmere — William's world
     ["geneva","Geneva","Dunsany","F"],["william","William","Ransom","M"],
-    // Brianna's family
-    ["brianna","Brianna","Fraser","F"],["roger","Roger","MacKenzie","M"],["jemmy","Jeremiah","MacKenzie","M"],["mandy","Amanda","MacKenzie","F"]
+    ["lwdunsany","Lord William","Dunsany","M"],["louisa","Lady Louisa","Dunsany","F"],["isobel","Isobel","Dunsany","F"],["ellesmere","Ludovic (Earl of Ellesmere)","Ransom","M"],
+    ["ljgrey","Lord John","Grey","M"],["halgrey","Harold (Hal)","Grey","M"],["gerardg","Gerard","Grey","M"],["benedictag","Benedicta","Grey","F"],
+    // Brianna's family (+ Faith, her elder sister; + Roger's parents)
+    ["brianna","Brianna","Fraser","F"],["faith","Faith","Fraser","F"],["roger","Roger","MacKenzie","M"],["jemmy","Jeremiah","MacKenzie","M"],["mandy","Amanda","MacKenzie","F"],
+    ["jerrym","Jerry","MacKenzie","M"],["marjorie","Marjorie","MacKenzie","F"]
   ], unions:[
-    ["jacob",null,["colum","dougal","ellen","jocasta"]],
+    // MacKenzie of Leoch
+    ["jacob","anneg",["colum","dougal","jocasta","ellen"]],
+    ["colum","letitia",["hamish"]],
+    ["dougal","maura",["margm","mollym","eleanorm","tabitha"]],
+    ["jocasta","hectorc",["clementina","seonag","morna"]],
+    ["jocasta","johncam",[]],
+    ["jocasta","duncani",[]],
+    // Fraser of Lovat → Brian → Jamie & Jenny
+    ["lovat","mgrant",["brian"]],
     ["brian","ellen",["jamie","jenny"]],
-    ["jenny","ian",["youngjamie","maggiem","youngian"]],
-    ["jamie","claire",["brianna"]],
-    ["frank","claire",[]],
-    ["alex","mary",["frank"]],
+    // Murray children
+    ["ian","jenny",["youngjamie","maggiem","kitty","michaelm","janetm","youngian","caitlinm"]],
+    ["youngian","emily",[]],
+    ["youngian","rachelh",[]],
+    // Claire (Uncle Lamb is Henry's brother — shared unknown parents)
+    ["henryb","juliab",["claire"]],
+    [null,null,["henryb","lamb"]],
+    // Randall descent (compressed) + Black Jack's marriage
+    ["alex","mary",["jedward","denysari"]],
     ["jack","mary",[]],
+    ["denysari","sarahd",[]],
+    ["jedward","nora",["frank"]],
+    ["frank","claire",[]],
+    // Jamie's marriages & the MacKimmie / Fergus lines
+    ["jamie","claire",["faith","brianna"]],
     ["jamie","laoghaire",[]],
     ["laoghaire",null,["marsali","joan"]],
     ["jamie","geneva",["william"]],
-    ["fergus","marsali",["germain"]],
-    ["brianna","roger",["jemmy","mandy"]]
+    ["fergus","marsali",["germain","joanf","felicite","henric"]],
+    // Dunsany / Grey / Ellesmere
+    ["lwdunsany","louisa",["geneva","isobel"]],
+    ["geneva","ellesmere",[]],
+    ["gerardg","benedictag",["ljgrey","halgrey"]],
+    ["isobel","ljgrey",[]],
+    // Brianna & Roger; Roger's birth parents
+    ["brianna","roger",["jemmy","mandy"]],
+    ["jerrym","marjorie",["roger"]]
   ]},
   got: { name:"Game of Thrones (TV)", home:"jon", people:[
     ["rickard","Rickard","Stark","M"],["lyarra","Lyarra","Stark","F"],
