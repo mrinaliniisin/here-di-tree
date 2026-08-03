@@ -897,47 +897,66 @@ function computeLayout(){
   const HO = VIS ? null : homeOrdering();    // ego-centric ordering only in Full/Classic view
   const ids = Object.keys(state.people);
   const level = computeLevels();             // partners aligned, siblings on one row, couples just above kids
-  const placed=new Set(), inProg=new Set();
+  const inProg=new Set();
   const GAP=40;              // horizontal gap between adjacent families
   let cursor=0;
   // Lay out pid's descendant subtree. Returns {c: pid's own centre-x, nodes: ids placed here}
   // so a whole subtree can be shifted as a unit to avoid overlaps.
+  //
+  // Multi-partner: ALL of pid's visible partners share the row with pid (a serial
+  // polygamist like Jamie sits between his wives), and the whole adult+children block
+  // is centred over the union of every union's kids. Each partner is drawn on the side
+  // of pid where that union's children landed, so its couple-line stays short.
   function layoutHead(pid){
     if(POS[pid]) return {c: POS[pid].x+NODE_W/2, nodes:[]};   // reached via another path
     if(inProg.has(pid)) return {c: cursor, nodes:[]};          // cycle guard
     inProg.add(pid);
     const startCursor = cursor;
-    const us = unionsOf(pid);
-    const primary = us.find(u=>{const o=partnerOf(u,pid); return o&&vis(o);}) || us.find(u=>partnerOf(u,pid)) || us[0];
-    let partner = primary ? partnerOf(primary,pid) : null;
-    if(partner && !vis(partner)) partner=null;
+    // pid's visible unions (partner absent or visible), keeping declaration order
+    const myUnions = unionsOf(pid).filter(u=>{ const o=partnerOf(u,pid); return o==null || vis(o); });
+    // all visible kids across those unions, laid out once as a single sibling row
     const kids=[];
-    us.forEach(u=>u.children.forEach(c=>{ if(vis(c) && !kids.includes(c)) kids.push(c); }));
+    myUnions.forEach(u=>u.children.forEach(c=>{ if(vis(c) && !kids.includes(c)) kids.push(c); }));
     const myNodes=[], kidCentres=[];
     egoOrderKids(kids, HO).forEach(c=>{ const r=layoutHead(c); kidCentres.push(r.c); myNodes.push(...r.nodes); });
-    // fc = desired couple CENTRE (in centre-coords)
-    let fc = kidCentres.length
+    // partners to seat here: visible, real, not pid, not already positioned elsewhere (deduped)
+    const seenP=new Set(), partners=[];
+    myUnions.forEach(u=>{ const o=partnerOf(u,pid);
+      if(o && o!==pid && vis(o) && state.people[o] && !POS[o] && !seenP.has(o)){ seenP.add(o); partners.push({id:o, u}); }
+    });
+    const nAdult = partners.length + 1;
+    // desired centre of the whole block: over the kids if any, else the next free slot
+    const blockCentre = kidCentres.length
       ? (Math.min(...kidCentres)+Math.max(...kidCentres))/2
-      : cursor + NODE_W/2 + (partner ? COUPLE/2 : 0);
-    const y=level[pid]*SLOTY;
-    if(partner && !POS[partner] && state.people[partner]){
-      POS[pid]     = {x: fc - COUPLE/2 - NODE_W/2, y};
-      POS[partner] = {x: fc + COUPLE/2 - NODE_W/2, y: level[partner]*SLOTY};
-      placed.add(partner); myNodes.push(partner);
-    } else {
-      POS[pid] = {x: fc - NODE_W/2, y};
-    }
-    placed.add(pid); myNodes.push(pid);
-    // If the couple overhangs left of where this family began, shift the whole subtree right.
-    let leftEdge = POS[pid].x;
-    if(partner && POS[partner]) leftEdge = Math.min(leftEdge, POS[partner].x);
+      : cursor + NODE_W/2 + (nAdult-1)*COUPLE/2;
+    // Order the adult row. Partners whose union HAS kids flank pid immediately, on the
+    // side where those kids landed, so each couple's child-drop is clean. Childless
+    // partners carry no drop, so they go to the outer ends (their couple-line may span,
+    // but nothing hangs beneath it).
+    const unionMean=(u)=>{ const xs=u.children.map(c=>POS[c]).filter(Boolean).map(p=>p.x+NODE_W/2);
+      return xs.length ? xs.reduce((s,v)=>s+v,0)/xs.length : null; };
+    const idcmp=(a,b)=> a.id<b.id?-1:1;
+    partners.forEach(pp=>{ pp.key = unionMean(pp.u); });        // null when the union has no visible kids
+    const kidP = partners.filter(pp=>pp.key!=null).sort((a,b)=> a.key-b.key || idcmp(a,b));
+    const childless = partners.filter(pp=>pp.key==null).sort(idcmp);
+    const left  = kidP.filter(pp=>pp.key <  blockCentre).map(pp=>pp.id);
+    const right = kidP.filter(pp=>pp.key >= blockCentre).map(pp=>pp.id);
+    const h = Math.ceil(childless.length/2);
+    const adults = [...childless.slice(0,h).map(pp=>pp.id), ...left, pid, ...right, ...childless.slice(h).map(pp=>pp.id)];
+    // seat the adult row: COUPLE apart centre-to-centre, centred on blockCentre
+    const firstCentre = blockCentre - (adults.length-1)*COUPLE/2;
+    adults.forEach((aid,i)=>{
+      POS[aid] = {x: firstCentre + i*COUPLE - NODE_W/2, y: level[aid]*SLOTY};
+      if(!myNodes.includes(aid)) myNodes.push(aid);
+    });
+    // If the block overhangs left of where this family began, shift the whole subtree right.
+    let leftEdge = Math.min(...myNodes.map(id=> POS[id] ? POS[id].x : Infinity));
     if(leftEdge < startCursor){
       const d = startCursor - leftEdge;
       myNodes.forEach(id=>{ if(POS[id]) POS[id].x += d; });
     }
     // Advance the cursor past this family's right edge so the next family can't overlap.
-    let rightEdge = POS[pid].x + NODE_W;
-    if(partner && POS[partner]) rightEdge = Math.max(rightEdge, POS[partner].x + NODE_W);
+    const rightEdge = Math.max(...myNodes.map(id=> POS[id] ? POS[id].x+NODE_W : -Infinity));
     cursor = Math.max(cursor, rightEdge + GAP);
     inProg.delete(pid);
     return {c: POS[pid].x + NODE_W/2, nodes: myNodes};   // parents centre over blood child
