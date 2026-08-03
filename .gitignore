@@ -11,8 +11,6 @@ my-family*
 *.json
 !package.json
 
-# Local deploy config (edit password, share URL) — never commit
-config.js
 
 # Editor / deps
 node_modules/

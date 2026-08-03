@@ -166,10 +166,6 @@
   .hdr-sel{display:flex;align-items:center;gap:4px;color:var(--ink)}
   .hdr-gens{display:flex;align-items:center;gap:3px}
   .hdr-gens input{width:40px;font:inherit;font-size:12px;padding:2px 3px;border:1px solid var(--line);background:var(--ctl-bg);color:var(--ink);border-radius:5px}
-  .hdr-lines{display:flex;align-items:center;gap:8px;border-left:1px solid var(--line);padding-left:9px}
-  .hdr-lines .lbl{color:var(--ink)}
-  .hdr-lines .ln{display:flex;align-items:center;gap:4px}
-  .hdr-lines label{display:flex;align-items:center;gap:3px;cursor:pointer}
   #treeTitle{position:absolute;top:14px;left:50%;transform:translateX(-50%);z-index:18;max-width:72%}
   .tt-btn{display:inline-flex;align-items:center;gap:9px;max-width:100%;font:inherit;font-size:19px;font-weight:600;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:22px;box-shadow:var(--shadow);padding:6px 16px 6px 20px;cursor:pointer}
   .tt-btn:hover{border-color:var(--accent)}
@@ -190,8 +186,6 @@
   .gn-row input{flex:1;min-width:0;font:inherit;font-size:13px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--ctl-bg);color:var(--ink)}
   .gn-empty,.gn-hint{color:var(--muted);font-size:11.5px}
   .gn-hint{margin-top:7px}
-  .share-row{display:flex;gap:6px;align-items:center}
-  .share-row input{flex:1;min-width:0;font:inherit;font-size:12px;padding:5px 7px;border:1px solid var(--line);border-radius:6px;background:var(--ctl-bg);color:var(--ink)}
   .tree-row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
   #optTreeSel{flex:1;min-width:120px;font:inherit;font-size:13px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--ctl-bg);color:var(--ink)}
   input[type=file]{display:none}
@@ -219,11 +213,6 @@
         <select id="optTreeView"><option value="full">Full (Classic)</option><option value="partial">Partial</option><option value="multiple">Multiple</option></select>
       </label>
       <span id="optGensWrap" class="hdr-gens">within <input type="number" id="optPartialGens" min="1" max="6" value="2"> gens</span>
-      <span class="hdr-lines" title="Connecting lines">
-        <span class="lbl">Lines</span>
-        <span class="ln"><span>Partner</span><select data-line="partnerStyle"><option value="solid">Solid</option><option value="dashed">Dashed</option><option value="dotted">Dotted</option></select></span>
-        <span class="ln"><span>Parent</span><select data-line="parentStyle"><option value="solid">Solid</option><option value="dashed">Dashed</option><option value="dotted">Dotted</option></select></span>
-      </span>
     </div>
     <button class="btn edit-only" id="btnUndo" title="Undo (⌘Z)" disabled>↶</button>
     <button class="btn edit-only" id="btnRedo" title="Redo (⇧⌘Z)" disabled>↷</button>
@@ -255,6 +244,14 @@
         <option value="mdy">08/28/2026</option>
       </select>
     </fieldset>
+    <fieldset><legend>Connecting lines</legend>
+      <div class="line-row"><span>Partner</span>
+        <select data-line="partnerStyle"><option value="solid">Solid</option><option value="dashed">Dashed</option><option value="dotted">Dotted</option></select>
+      </div>
+      <div class="line-row"><span>Parent</span>
+        <select data-line="parentStyle"><option value="solid">Solid</option><option value="dashed">Dashed</option><option value="dotted">Dotted</option></select>
+      </div>
+    </fieldset>
     <fieldset><legend>Generations</legend>
       <label class="chk"><input type="checkbox" id="optGenColors" checked> Colour boxes by generation</label>
       <div id="genNamesList" style="margin-top:8px"></div>
@@ -275,13 +272,6 @@
         <button class="btn edit-only" id="btnImport">Import…</button>
         <button class="btn danger-btn edit-only" id="btnReset" title="Remove all people and start empty">Reset data…</button>
       </div>
-    </fieldset>
-    <fieldset><legend>Share (Tailscale)</legend>
-      <div class="share-row">
-        <input type="text" id="optShareUrl" spellcheck="false" autocomplete="off">
-        <button class="btn" id="btnCopyShare" type="button">Copy</button>
-      </div>
-      <div class="gn-hint">Tailnet-only link to the shared (stable) instance.</div>
     </fieldset>
     <fieldset><legend>Backups</legend>
       <label class="chk"><input type="checkbox" id="optBackup" checked> Nightly backup to disk</label>
@@ -428,8 +418,6 @@
   </div>
 </div>
 
-<!-- Optional local deploy config (gitignored): window.HD_CONFIG = { editPassword, shareUrl }. Absent in the public repo. -->
-<script src="config.js" onerror="void 0"></script>
 <script>
 "use strict";
 /* ---------- constants ---------- */
@@ -1621,7 +1609,7 @@ document.getElementById("btnRedo").onclick=redo;
 const TOUR=[
   {el:null, title:"Welcome to Here-Di-Tree 🌳", body:"A private, local-first family tree that lives entirely in your browser — no account, no cloud. Here's a 30-second tour."},
   {el:"#stage", title:"Your canvas", body:"<b>Drag</b> anywhere to pan and <b>scroll</b> to zoom. <b>Click a person's card</b> to open its menu — add a parent, partner, brother/sister, or child."},
-  {el:"#optTreeView", title:"Tree views", body:"Switch between <b>Full</b> (everyone), <b>Partial</b> (a neighbourhood you navigate by clicking a card to re-centre), and <b>Multiple</b> (a tidy forest that splits cross-links)."},
+  {el:"#optTreeView", title:"Tree views — which to use", body:"<b>Classic</b> shows the whole tree at once — best for small-to-medium trees and for printing.<br><br><b>Partial</b> shows one person plus nearby relatives; click any card to re-centre — best for big trees you explore person-by-person.<br><br><b>Multiple</b> duplicates anyone who belongs to several branches into tidy sub-trees joined by badges — best when marriages between branches make Classic look tangled or stretched."},
   {el:".zoomctl", title:"Zoom", body:"Use <b>−</b>/<b>+</b> or scroll. <b>Double-click the percentage</b> to type an exact zoom, and 🔓 locks the zoom level."},
   {el:"#btnOptions", title:"Options", body:"<b>Multiple family trees</b>, nightly <b>backups</b>, generation <b>names &amp; colours</b>, sharing, and GEDCOM/JSON <b>import &amp; export</b> all live here."},
   {el:"#btnHelp", title:"Help &amp; shortcuts", body:"Tips and keyboard shortcuts (<kbd>C</kbd>/<kbd>P</kbd>/<kbd>H</kbd>/<kbd>B</kbd> add relatives, <kbd>E</kbd> edit, <kbd>⌘Z</kbd> undo…). Press <kbd>?</kbd> anytime — and re-run this tour from here."},
@@ -1726,15 +1714,6 @@ abbrevChk.onchange=()=>{ state.abbrevSurname=abbrevChk.checked; save(); render()
 /* options panel */
 const optsPanel=document.getElementById("optsPanel");
 document.getElementById("btnOptions").onclick=()=>{ optsPanel.hidden=!optsPanel.hidden; if(!optsPanel.hidden) renderGenNamesUI(); };
-/* share link (Tailscale) */
-const TS_SHARE_URL=(window.HD_CONFIG&&window.HD_CONFIG.shareUrl)||"";   // set via gitignored config.js
-const shareInput=document.getElementById("optShareUrl");
-shareInput.addEventListener("input",()=>{ state.opts.shareUrl=shareInput.value; save(); });
-document.getElementById("btnCopyShare").onclick=()=>{
-  const v=(shareInput.value||"").trim(); if(!v) return;
-  if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(v).then(()=>toast("Link copied")).catch(()=>{ shareInput.focus(); shareInput.select(); toast("Press ⌘C to copy"); }); }
-  else { shareInput.focus(); shareInput.select(); toast("Press ⌘C to copy"); }
-};
 /* ---------- family-tree switcher ---------- */
 function initTreeSel(){
   const sel=document.getElementById("optTreeSel"); if(!sel) return;
@@ -1806,7 +1785,6 @@ function initOptsUI(){
   document.getElementById("optDateFormat").value=o.dateFormat;
   document.getElementById("optGenColors").checked = o.genColors!==false;
   document.getElementById("optGensWrap").style.display = o.treeView==="partial"?"":"none";
-  const si=document.getElementById("optShareUrl"); if(si && document.activeElement!==si) si.value = o.shareUrl || TS_SHARE_URL;
   document.getElementById("optBackup").checked = o.backup!==false;
   initTreeSel(); updateBackupInfo();
   renderGenNamesUI();
