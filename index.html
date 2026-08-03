@@ -755,10 +755,18 @@ function undo(){ if(!editable || !undoStack.length) return; redoStack.push(lastH
 function redo(){ if(!editable || !redoStack.length) return; undoStack.push(lastHist); lastHist=redoStack.pop(); applyHist(lastHist); toast("Redo"); }
 function updateUndoUI(){ const u=document.getElementById("btnUndo"), r=document.getElementById("btnRedo"); if(u)u.disabled=(!editable||!undoStack.length); if(r)r.disabled=(!editable||!redoStack.length); }
 // When served by serve.py with GEDCOM_OUT set, mirror the tree to a .ged file on disk.
-// Debounced; silently no-ops on file:// or if the server returns non-200.
+// Disk backup + GEDCOM auto-save only work when the app is served by serve.py on THIS
+// machine (localhost). Opened as a file:// or hosted statically (e.g. the GitHub Pages
+// preview), there's no backend — the tree still lives in the browser and Export ▾ still
+// downloads files; we just skip the server writes so nothing errors.
+function hasDiskBackend(){
+  const h=location.hostname;
+  return /^https?:$/.test(location.protocol) && (h==="localhost"||h==="127.0.0.1"||h==="::1");
+}
+// Debounced; silently no-ops without a disk backend or if the server returns non-200.
 let gedTimer=null;
 function autoSaveGed(){
-  if(location.protocol==="file:") return;
+  if(!hasDiskBackend()) return;
   clearTimeout(gedTimer);
   gedTimer=setTimeout(()=>{
     try{ fetch("save.ged",{method:"POST",headers:{"Content-Type":"text/plain"},body:toGedcom()}).catch(()=>{}); }catch(e){}
@@ -2029,14 +2037,14 @@ function markBackedUp(){ const m=readBackupMap(); m[treesIndex.cur]=todayStr(); 
 let backupDir="";
 function updateBackupInfo(){
   const el=document.getElementById("backupInfo"); if(!el) return;
-  if(location.protocol==="file:"){ el.textContent="Backups need the served app (not opened as a file)."; return; }
+  if(!hasDiskBackend()){ el.textContent="Disk backup needs the local app (run serve.py). Your tree still lives in this browser — use Export ▾ to download a .ged."; return; }
   const last=readBackupMap()[treesIndex.cur];
   const render=()=>{ el.innerHTML=(last?"Last backup: "+esc(last):"No backup yet for this tree.")+"<br>Saved to: <b>"+esc(backupDir||"the server's backups folder")+"</b>"; };
   render();
   if(!backupDir){ fetch("backup-dir").then(r=>r.ok?r.text():"").then(t=>{ if(t){ backupDir=t.trim(); render(); } }).catch(()=>{}); }
 }
 function backupNow(silent){
-  if(location.protocol==="file:"){ if(!silent) alert("Backups need the app served by serve.py (not opened as a file://)."); return Promise.resolve(false); }
+  if(!hasDiskBackend()){ if(!silent) alert("Disk backup needs the local app (serve.py). Use Export ▾ to download a .ged instead."); return Promise.resolve(false); }
   const safe=(curTreeName()||"tree").replace(/[^\w\- ]+/g,"").trim().replace(/\s+/g,"_")||"tree";
   const name=safe+"-"+todayStr()+".ged";
   // Backup = a single self-contained GEDCOM: photos embedded inline, plus app state in _HDOPTS.
@@ -2045,7 +2053,7 @@ function backupNow(silent){
     .catch(()=>{ if(!silent) toast("Backup failed"); return false; });
 }
 function maybeBackup(){
-  if(location.protocol==="file:") return;
+  if(!hasDiskBackend()) return;
   if(state.opts && state.opts.backup===false) return;
   if(readBackupMap()[treesIndex.cur]===todayStr()) return;   // already backed up today
   backupNow(true);
