@@ -121,6 +121,18 @@
   .link-or{display:flex;align-items:center;text-align:center;color:var(--muted);font-size:12px;margin:12px 0 8px}
   .link-or::before,.link-or::after{content:"";flex:1;height:1px;background:var(--line)}
   .link-or span{padding:0 10px}
+  /* first-run walkthrough */
+  #tourWrap{position:fixed;inset:0;z-index:200;display:none}
+  #tourWrap.open{display:block}
+  #tourSpot{position:absolute;border-radius:10px;outline:2px solid var(--accent);box-shadow:0 0 0 9999px rgba(20,18,15,.55);transition:left .25s,top .25s,width .25s,height .25s;pointer-events:none}
+  #tourTip{position:absolute;max-width:300px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:13px 15px;font-size:13px;line-height:1.5}
+  #tourTip h3{margin:2px 0 6px;font-size:15px}
+  #tourTip .tour-step{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+  #tourTip .tour-actions{display:flex;align-items:center;gap:8px;margin-top:13px}
+  #tourTip .tour-actions .sp{flex:1}
+  #tourTip .tour-actions button{font:inherit;font-size:12px;padding:5px 12px;border:1px solid var(--line);border-radius:7px;background:var(--ctl-bg);color:var(--ink);cursor:pointer}
+  #tourTip .tour-actions button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  #tourTip .tour-actions .tour-skip{background:none;border:none;color:var(--muted);padding:0}
   .help-body{font-size:13.5px;line-height:1.55;color:var(--ink)}
   .help-body ul{margin:2px 0 10px;padding-left:18px}
   .help-body li{margin:6px 0}
@@ -375,9 +387,12 @@
         <li>Press <kbd>?</kbd> to open this help, <kbd>Esc</kbd> to close.</li>
       </ul>
       <p class="muted">100% local &amp; offline — your data never leaves this device. Press <kbd>Esc</kbd> or click outside to close.</p>
+      <button class="btn primary" id="btnTour" type="button" style="margin-top:4px">▶ Take the tour</button>
     </div>
   </div>
 </div>
+
+<div id="tourWrap"><div id="tourSpot"></div><div id="tourTip"></div></div>
 
 <div id="aboutWrap" class="overlay">
   <div class="modal">
@@ -1485,6 +1500,57 @@ document.getElementById("btnHelp").onclick=openHelp;
 document.getElementById("btnAbout").onclick=openAbout;
 document.getElementById("btnUndo").onclick=undo;
 document.getElementById("btnRedo").onclick=redo;
+/* ---------- first-run walkthrough ---------- */
+const TOUR=[
+  {el:null, title:"Welcome to Here-Di-Tree 🌳", body:"A private, local-first family tree that lives entirely in your browser — no account, no cloud. Here's a 30-second tour."},
+  {el:"#stage", title:"Your canvas", body:"<b>Drag</b> anywhere to pan and <b>scroll</b> to zoom. <b>Click a person's card</b> to open its menu — add a parent, partner, brother/sister, or child."},
+  {el:"#optTreeView", title:"Tree views", body:"Switch between <b>Full</b> (everyone), <b>Partial</b> (a neighbourhood you navigate by clicking a card to re-centre), and <b>Multiple</b> (a tidy forest that splits cross-links)."},
+  {el:".zoomctl", title:"Zoom", body:"Use <b>−</b>/<b>+</b> or scroll. <b>Double-click the percentage</b> to type an exact zoom, and 🔓 locks the zoom level."},
+  {el:"#btnLock", title:"Read-only by default", body:"The app opens <b>locked</b> so anyone you share it with can look but not touch. Click here and enter the password to start editing."},
+  {el:"#btnOptions", title:"Options", body:"<b>Multiple family trees</b>, nightly <b>backups</b>, generation <b>names &amp; colours</b>, sharing, and GEDCOM/JSON <b>import &amp; export</b> all live here."},
+  {el:"#btnHelp", title:"Help &amp; shortcuts", body:"Tips and keyboard shortcuts (<kbd>C</kbd>/<kbd>P</kbd>/<kbd>H</kbd>/<kbd>B</kbd> add relatives, <kbd>E</kbd> edit, <kbd>⌘Z</kbd> undo…). Press <kbd>?</kbd> anytime — and re-run this tour from here."},
+  {el:null, title:"You're all set! 🎉", body:"Unlock editing, then click any card to start adding relatives. Your tree auto-saves in this browser."}
+];
+let tourI=0;
+const tourWrap=document.getElementById("tourWrap"), tourSpot=document.getElementById("tourSpot"), tourTip=document.getElementById("tourTip");
+function startTour(){ helpWrap.classList.remove("open"); tourI=0; tourWrap.classList.add("open"); showTourStep(); }
+function endTour(){ tourWrap.classList.remove("open"); try{ localStorage.setItem("hd.tourDone","1"); }catch(e){} }
+function tourElVisible(sel){ const el=document.querySelector(sel); return (el && el.offsetParent!==null) ? el : null; }
+function showTourStep(){
+  while(tourI<TOUR.length && TOUR[tourI].el && !tourElVisible(TOUR[tourI].el)) tourI++;   // skip hidden targets
+  if(tourI>=TOUR.length){ endTour(); return; }
+  const s=TOUR[tourI], last=tourI===TOUR.length-1;
+  tourTip.innerHTML = `<div class="tour-step">Step ${tourI+1} of ${TOUR.length}</div><h3>${s.title}</h3><div>${s.body}</div>`+
+    `<div class="tour-actions"><button class="tour-skip" data-t="skip">Skip</button><span class="sp"></span>`+
+    (tourI>0?`<button data-t="back">Back</button>`:``)+
+    `<button class="primary" data-t="next">${last?"Done":"Next →"}</button></div>`;
+  positionTour(s.el ? document.querySelector(s.el) : null);
+}
+function positionTour(el){
+  if(el){
+    const r=el.getBoundingClientRect(), pad=8;
+    tourWrap.style.background="transparent"; tourSpot.style.display="block";
+    tourSpot.style.left=(r.left-pad)+"px"; tourSpot.style.top=(r.top-pad)+"px";
+    tourSpot.style.width=(r.width+pad*2)+"px"; tourSpot.style.height=(r.height+pad*2)+"px";
+    const tw=tourTip.offsetWidth, th=tourTip.offsetHeight;
+    let top=r.bottom+12; if(top+th>window.innerHeight-12) top=Math.max(12, r.top-th-12);
+    let left=Math.max(12, Math.min(r.left, window.innerWidth-tw-12));
+    tourTip.style.left=left+"px"; tourTip.style.top=top+"px";
+  } else {
+    tourWrap.style.background="rgba(20,18,15,.55)"; tourSpot.style.display="none";
+    const tw=tourTip.offsetWidth, th=tourTip.offsetHeight;
+    tourTip.style.left=Math.round(window.innerWidth/2-tw/2)+"px";
+    tourTip.style.top=Math.round(window.innerHeight/2-th/2)+"px";
+  }
+}
+tourTip.addEventListener("click",e=>{ const b=e.target.closest("button"); if(!b) return;
+  const t=b.dataset.t;
+  if(t==="skip"){ endTour(); }
+  else if(t==="back"){ tourI=Math.max(0,tourI-1); showTourStep(); }
+  else if(t==="next"){ if(tourI>=TOUR.length-1){ endTour(); } else { tourI++; showTourStep(); } }
+});
+window.addEventListener("resize",()=>{ if(tourWrap.classList.contains("open")) showTourStep(); });
+document.getElementById("btnTour").onclick=startTour;
 /* ---------- read-only lock (password from config.js, default "changeme") ---------- */
 const btnLock=document.getElementById("btnLock");
 function applyReadOnlyUI(){
@@ -1822,7 +1888,9 @@ function kbSibling(id){ const pu=parentUnion(id), sb=pu?pu.children.filter(c=>c!
 function kbPartner(id){ const u=unionsOf(id).find(x=>partnerOf(x,id)), partner=u?partnerOf(u,id):null; if(partner) openPop(partner); else if(editable){ const c=addPartner(id); hidePop(); editPerson(c,"Add partner"); } }
 window.addEventListener("keydown",e=>{
   const typing=/^(input|textarea|select)$/i.test(e.target.tagName);
-  const anyModal=modalWrap.classList.contains("open")||helpWrap.classList.contains("open")||aboutWrap.classList.contains("open")||linkWrap.classList.contains("open");
+  const tourOpen=tourWrap.classList.contains("open");
+  const anyModal=tourOpen||modalWrap.classList.contains("open")||helpWrap.classList.contains("open")||aboutWrap.classList.contains("open")||linkWrap.classList.contains("open");
+  if(tourOpen){ if(e.key==="Escape"){ endTour(); } return; }   // during the tour, only Esc matters
   if((e.metaKey||e.ctrlKey) && !e.altKey && !typing){          // undo / redo (leave native undo alone while typing)
     const kk=e.key.toLowerCase();
     if(kk==="z"){ e.preventDefault(); e.shiftKey?redo():undo(); return; }
@@ -1868,6 +1936,8 @@ window.addEventListener("load", ()=>homeView());
 // nightly backup: back up once per day the app is open, and re-check hourly across midnight
 setTimeout(maybeBackup, 4000);
 setInterval(maybeBackup, 3600000);
+// first-run walkthrough (once per browser)
+if(localStorage.getItem("hd.tourDone")!=="1") setTimeout(startTour, 900);
 </script>
 </body>
 </html>
