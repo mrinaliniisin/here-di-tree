@@ -10,6 +10,10 @@ family.*
 my-family*
 *.json
 !package.json
+# …but do allow committed test fixtures
+!tests/fixtures/*.ged
+!tests/fixtures/*.gedcom
+!tests/fixtures/*.json
 
 
 # Editor / deps
