@@ -185,6 +185,11 @@
   #legend h4,#sexLegend h4{margin:0 0 6px;font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600}
   #legend .row,#sexLegend .row{display:flex;align-items:center;gap:8px;padding:2px 0;white-space:nowrap}
   #legend .sw,#sexLegend .sw{width:14px;height:14px;border-radius:4px;flex:none;border:2px solid}
+  #personInfo{background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);padding:9px 12px;font-size:12px;color:var(--ink);max-width:232px;text-align:left;pointer-events:auto}
+  #personInfo h4{margin:0 0 5px;font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600}
+  #personInfo .pi-name{font-weight:700;font-size:13px;margin-bottom:5px;line-height:1.2}
+  #personInfo .pi-row{padding:2px 0;line-height:1.35}
+  #personInfo .pi-lbl{color:var(--muted);font-weight:600}
   #genNamesList{display:flex;flex-direction:column;gap:6px}
   .gn-row{display:flex;align-items:center;gap:8px}
   .gn-sw{width:14px;height:14px;border-radius:4px;flex:none;border:2px solid}
@@ -321,6 +326,7 @@
       <div class="drop" id="treeTitleDrop"></div>
     </div>
     <div id="legends">
+      <div id="personInfo" style="display:none"></div>
       <div id="legend" style="display:none"></div>
       <div id="sexLegend" style="display:none"></div>
     </div>
@@ -1203,6 +1209,35 @@ function buildSexLegend(){
   el.innerHTML='<h4>Sex</h4>'+h;
   el.style.display="";
 }
+// Summary of the clicked person (their parents + children), shown above the legends.
+// Driven by `selected`, so openPop() showing it and hidePop() clearing it both just re-render.
+function buildPersonInfo(){
+  const el=document.getElementById("personInfo"); if(!el) return;
+  const id=selected;
+  if(!id || !state.people[id]){ el.style.display="none"; el.innerHTML=""; return; }
+  const p=state.people[id];
+  const nm=x=>esc(fullNameRaw(state.people[x]));
+  const pu=parentUnion(id), parents=[];
+  if(pu){ [pu.a,pu.b].forEach(x=>{ if(x&&state.people[x]) parents.push(x); }); }
+  const kids=[];
+  unionsOf(id).forEach(u=>u.children.forEach(c=>{ if(state.people[c] && !kids.includes(c)) kids.push(c); }));
+  // Third line is Children; but if this person has none, show their siblings instead
+  // (anyone sharing either parent — full or half).
+  let lbl="Children", rel=kids;
+  if(!kids.length){
+    const sibs=[];
+    if(pu) [pu.a,pu.b].filter(x=>x&&state.people[x]).forEach(par=>
+      unionsOf(par).forEach(u=>u.children.forEach(c=>{ if(c!==id && state.people[c] && !sibs.includes(c)) sibs.push(c); })));
+    lbl="Siblings"; rel=sibs;
+  }
+  const list=arr=> arr.length ? arr.map(nm).join(", ") : "—";
+  el.innerHTML =
+    `<h4>Selected</h4>`+
+    `<div class="pi-name">${esc(fullNameRaw(p))}</div>`+
+    `<div class="pi-row"><span class="pi-lbl">Parents:</span> ${list(parents)}</div>`+
+    `<div class="pi-row"><span class="pi-lbl">${lbl}:</span> ${list(rel)}</div>`;
+  el.style.display="";
+}
 // Options → Generation names editor (rows keyed by offset-from-home; blank = auto label)
 function renderGenNamesUI(){
   const box=document.getElementById("genNamesList"); if(!box) return;
@@ -1228,7 +1263,7 @@ function render(){
   if(state.opts.treeView==="multiple"){
     renderMultiple();
     document.getElementById("hint").style.display = Object.keys(state.people).length? "none":"block";
-    buildLegend(); buildSexLegend(); save(); return;
+    buildLegend(); buildSexLegend(); buildPersonInfo(); save(); return;
   }
   computeLayout();
   // connectors
@@ -1264,7 +1299,7 @@ function render(){
   layerNodes.innerHTML="";
   for(const id in state.people){ const pt=POS[id]; if(!pt) continue; layerNodes.appendChild(makeNodeG(id, pt.x, pt.y, {})); }
   document.getElementById("hint").style.display = Object.keys(state.people).length? "none":"block";
-  buildLegend(); buildSexLegend(); save();
+  buildLegend(); buildSexLegend(); buildPersonInfo(); save();
 }
 // Build one card <g>. opts: {faded, badge:{n,color}}. Shared by all tree views.
 function makeNodeG(id, x, y, opts){
