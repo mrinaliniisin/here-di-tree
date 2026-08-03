@@ -929,122 +929,90 @@ function computeLevels(){
   }
   return level;
 }
-// Ego-centric ordering data: distance from every person to home + home's ancestor spine.
-// Used in Full view so the home person's nearest kin sit closest and distant branches fan out.
-function homeOrdering(){
-  const home=state.home; if(!home||!state.people[home]) return null;
-  const dist={[home]:0}, q=[home];
-  while(q.length){ const x=q.shift(), d=dist[x], nb=new Set();
-    unionsOf(x).forEach(u=>{ const o=partnerOf(u,x); if(o)nb.add(o); u.children.forEach(c=>nb.add(c)); });
-    const pu=parentUnion(x); if(pu){ if(pu.a)nb.add(pu.a); if(pu.b)nb.add(pu.b); }
-    nb.forEach(n=>{ if(dist[n]==null){ dist[n]=d+1; q.push(n); } });
-  }
-  const spine=new Set(), seen=new Set(), st=[home];   // home + all its ancestors
-  while(st.length){ const x=st.pop(); if(seen.has(x))continue; seen.add(x); spine.add(x); const pu=parentUnion(x); if(pu){ if(pu.a)st.push(pu.a); if(pu.b)st.push(pu.b); } }
-  return {dist, spine};
-}
-// Reorder a sibling group: the home-lineage child in the centre, the rest fanned out
-// by increasing distance to home (closest flanking the centre). Non-spine groups keep order.
-function egoOrderKids(kids, HO){
-  if(!HO) return kids;
-  const spineKid = kids.find(k=>HO.spine.has(k));
-  if(!spineKid) return kids;
-  const others = kids.filter(k=>k!==spineKid).sort((a,b)=>((HO.dist[a]??1e9)-(HO.dist[b]??1e9)) || (a<b?-1:1));
-  const left=[], right=[];
-  others.forEach((k,i)=>{ (i%2? left:right).push(k); });   // i=0 (closest) → right, adjacent to centre
-  left.reverse();
-  return [...left, spineKid, ...right];
-}
+// Barycenter (Sugiyama-style) layout. Phase 1 lays people out by generation and orders
+// each row to minimise edge crossings; Phase 2 relaxes x-coordinates toward each node's
+// neighbour barycentre. A person who is both a child in one family and a partner in
+// another (a married-in pivot) no longer drags a long connector across the chart — their
+// two families are ordered and positioned to sit close together. Serves Full and Partial.
 function computeLayout(){
   POS = {};
   const VIS = visibleSet();                 // null = show everyone (Full); Set = Partial
   const vis = id => !VIS || VIS.has(id);
-  const HO = VIS ? null : homeOrdering();    // ego-centric ordering only in Full/Classic view
-  const ids = Object.keys(state.people);
+  const ids = Object.keys(state.people).filter(vis);
+  if(!ids.length) return;
   const level = computeLevels();             // partners aligned, siblings on one row, couples just above kids
-  const inProg=new Set();
-  const GAP=40;              // horizontal gap between adjacent families
-  let cursor=0;
-  // Lay out pid's descendant subtree. Returns {c: pid's own centre-x, nodes: ids placed here}
-  // so a whole subtree can be shifted as a unit to avoid overlaps.
-  //
-  // Multi-partner: ALL of pid's visible partners share the row with pid (a serial
-  // polygamist like Jamie sits between his wives), and the whole adult+children block
-  // is centred over the union of every union's kids. Each partner is drawn on the side
-  // of pid where that union's children landed, so its couple-line stays short.
-  function layoutHead(pid){
-    if(POS[pid]) return {c: POS[pid].x+NODE_W/2, nodes:[]};   // reached via another path
-    if(inProg.has(pid)) return {c: cursor, nodes:[]};          // cycle guard
-    inProg.add(pid);
-    const startCursor = cursor;
-    // pid's visible unions (partner absent or visible), keeping declaration order
-    const myUnions = unionsOf(pid).filter(u=>{ const o=partnerOf(u,pid); return o==null || vis(o); });
-    // all visible kids across those unions, laid out once as a single sibling row
-    const kids=[];
-    myUnions.forEach(u=>u.children.forEach(c=>{ if(vis(c) && !kids.includes(c)) kids.push(c); }));
-    const myNodes=[], kidCentres=[];
-    egoOrderKids(kids, HO).forEach(c=>{ const r=layoutHead(c); kidCentres.push(r.c); myNodes.push(...r.nodes); });
-    // partners to seat here: visible, real, not pid, not already positioned elsewhere (deduped)
-    const seenP=new Set(), partners=[];
-    myUnions.forEach(u=>{ const o=partnerOf(u,pid);
-      if(o && o!==pid && vis(o) && state.people[o] && !POS[o] && !seenP.has(o)){ seenP.add(o); partners.push({id:o, u}); }
-    });
-    const nAdult = partners.length + 1;
-    // desired centre of the whole block: over the kids if any, else the next free slot
-    const blockCentre = kidCentres.length
-      ? (Math.min(...kidCentres)+Math.max(...kidCentres))/2
-      : cursor + NODE_W/2 + (nAdult-1)*COUPLE/2;
-    // Order the adult row. Partners whose union HAS kids flank pid immediately, on the
-    // side where those kids landed, so each couple's child-drop is clean. Childless
-    // partners carry no drop, so they go to the outer ends (their couple-line may span,
-    // but nothing hangs beneath it).
-    const unionMean=(u)=>{ const xs=u.children.map(c=>POS[c]).filter(Boolean).map(p=>p.x+NODE_W/2);
-      return xs.length ? xs.reduce((s,v)=>s+v,0)/xs.length : null; };
-    const idcmp=(a,b)=> a.id<b.id?-1:1;
-    partners.forEach(pp=>{ pp.key = unionMean(pp.u); });        // null when the union has no visible kids
-    const kidP = partners.filter(pp=>pp.key!=null).sort((a,b)=> a.key-b.key || idcmp(a,b));
-    const childless = partners.filter(pp=>pp.key==null).sort(idcmp);
-    const left  = kidP.filter(pp=>pp.key <  blockCentre).map(pp=>pp.id);
-    const right = kidP.filter(pp=>pp.key >= blockCentre).map(pp=>pp.id);
-    const h = Math.ceil(childless.length/2);
-    const adults = [...childless.slice(0,h).map(pp=>pp.id), ...left, pid, ...right, ...childless.slice(h).map(pp=>pp.id)];
-    // seat the adult row: COUPLE apart centre-to-centre, centred on blockCentre
-    const firstCentre = blockCentre - (adults.length-1)*COUPLE/2;
-    adults.forEach((aid,i)=>{
-      POS[aid] = {x: firstCentre + i*COUPLE - NODE_W/2, y: level[aid]*SLOTY};
-      if(!myNodes.includes(aid)) myNodes.push(aid);
-    });
-    // If the block overhangs left of where this family began, shift the whole subtree right.
-    let leftEdge = Math.min(...myNodes.map(id=> POS[id] ? POS[id].x : Infinity));
-    if(leftEdge < startCursor){
-      const d = startCursor - leftEdge;
-      myNodes.forEach(id=>{ if(POS[id]) POS[id].x += d; });
-    }
-    // Advance the cursor past this family's right edge so the next family can't overlap.
-    const rightEdge = Math.max(...myNodes.map(id=> POS[id] ? POS[id].x+NODE_W : -Infinity));
-    cursor = Math.max(cursor, rightEdge + GAP);
-    inProg.delete(pid);
-    return {c: POS[pid].x + NODE_W/2, nodes: myNodes};   // parents centre over blood child
-  }
-  // process roots first (lowest level), then anything left
-  ids.filter(vis).sort((a,b)=> (level[a]-level[b]) || (a<b?-1:1))
-     .forEach(id=>{ if(!POS[id]) layoutHead(id); });
-  // safety net: guarantee no two cards in the same generation overlap. Handles the
-  // hard cases the tidy pass can't (cross-links, multiple marriages) by pushing
-  // colliding cards apart. Connectors stretch, but cards stay readable — never mangled.
-  const rowsById={};
-  for(const id in POS){ const y=Math.round(POS[id].y); (rowsById[y]=rowsById[y]||[]).push(id); }
-  const MINSP=NODE_W+8;
-  for(const y in rowsById){
-    const r=rowsById[y].sort((a,b)=>POS[a].x-POS[b].x);
-    for(let i=1;i<r.length;i++){ const need=POS[r[i-1]].x+MINSP; if(POS[r[i]].x<need) POS[r[i]].x=need; }
-  }
-  // normalize to positive margin
+  const GAP=40, MINSP=NODE_W+GAP, CPL=COUPLE;
+
+  const parentsOf  = id => { const pu=parentUnion(id); return pu?[pu.a,pu.b].filter(x=>x&&vis(x)):[]; };
+  const childrenOf = id => { const cs=[]; unionsOf(id).forEach(u=>u.children.forEach(c=>{ if(vis(c)&&!cs.includes(c)) cs.push(c); })); return cs; };
+  const partnersOf = id => { const ps=[]; unionsOf(id).forEach(u=>{ const o=partnerOf(u,id); if(o&&vis(o)&&level[o]===level[id]&&!ps.includes(o)) ps.push(o); }); return ps; };
+
+  const levels=[...new Set(ids.map(id=>level[id]))].sort((a,b)=>a-b);
+  const byLevel={}; levels.forEach(L=>byLevel[L]=[]);
+
+  // Initial order: DFS from the founders so each family starts as a contiguous block.
+  { const seen=new Set(), order={}; levels.forEach(L=>order[L]=[]);
+    const roots = ids.filter(id=>parentsOf(id).length===0).sort((a,b)=> a<b?-1:1);
+    const visit=id=>{ if(seen.has(id))return; seen.add(id); order[level[id]].push(id);
+      partnersOf(id).forEach(p=>{ if(!seen.has(p)){ seen.add(p); order[level[p]].push(p);} });
+      childrenOf(id).forEach(visit); };
+    roots.forEach(visit);
+    ids.forEach(id=>{ if(!seen.has(id)){ seen.add(id); order[level[id]].push(id); } });   // cycles / islands
+    levels.forEach(L=>byLevel[L]=order[L]); }
+
+  const posIndex = L => { const m={}; (byLevel[L]||[]).forEach((id,i)=>m[id]=i); return m; };
+  // Partners must stay adjacent, so ordering works on partner-clusters (a person + their
+  // same-row spouses — a serial polygamist forms one cluster), not raw persons.
+  function partnerClusters(L){ const arr=byLevel[L], idx={}; arr.forEach((id,i)=>idx[id]=i);
+    const seen=new Set(), cl=[];
+    arr.forEach(id=>{ if(seen.has(id))return; const comp=[], stack=[id];
+      while(stack.length){ const x=stack.pop(); if(seen.has(x))continue; seen.add(x); comp.push(x);
+        partnersOf(x).forEach(p=>{ if(!seen.has(p)&&idx[p]!=null) stack.push(p); }); }
+      comp.sort((a,b)=>idx[a]-idx[b]); cl.push(comp); }); return cl; }
+  function baryOf(id, fromIdx, useParents){ const neigh = useParents? parentsOf(id) : childrenOf(id);
+    const keys=neigh.map(n=>fromIdx[n]).filter(v=>v!=null);
+    return keys.length? keys.reduce((s,v)=>s+v,0)/keys.length : null; }
+
+  // Phase 1 — ordering: sweep down then up, placing each cluster at the average index of
+  // its neighbours in the adjacent row (the barycentre heuristic for crossing reduction).
+  for(let it=0; it<12; it++){ const down = it%2===0; const seq = down? levels.slice() : levels.slice().reverse();
+    for(const L of seq){ const adjL = down? L-1 : L+1; const fromIdx = byLevel[adjL]? posIndex(adjL) : null; const curIdx = posIndex(L);
+      const keyed = partnerClusters(L).map(comp=>{ let sum=0,cnt=0;
+        comp.forEach(id=>{ const b= fromIdx? baryOf(id, fromIdx, down) : null; if(b!=null){ sum+=b; cnt++; } });
+        return { comp, k: cnt? sum/cnt : comp.reduce((s,id)=>s+curIdx[id],0)/comp.length }; });
+      keyed.sort((a,b)=> (a.k-b.k) || (a.comp[0]<b.comp[0]?-1:1));
+      const childIdx = byLevel[L+1]? posIndex(L+1) : null;   // within a couple, the partner whose kids sit left goes left
+      keyed.forEach(o=>{ if(o.comp.length>1 && childIdx){ o.comp.sort((a,b)=>{ const ca=baryOf(a,childIdx,false), cb=baryOf(b,childIdx,false); return (ca==null?o.k:ca)-(cb==null?o.k:cb) || (a<b?-1:1); }); }});
+      byLevel[L]=[].concat(...keyed.map(o=>o.comp)); } }
+
+  // Phase 2 — x-coordinates: keep the order fixed and relax each node toward the barycentre
+  // of its parents, children and partners. Each node is pinned BETWEEN its two row neighbours
+  // (a couple sits COUPLE apart, others MINSP apart), so a pass can neither overlap cards nor
+  // diverge; alternating the sweep direction keeps the result symmetric.
+  const yOf = id => level[id]*SLOTY;
+  const gapAt = (L,i)=> partnersOf(byLevel[L][i]).includes(byLevel[L][i-1])? CPL : MINSP;
+  function target(id){ const xs=[];
+    parentsOf(id).forEach(p=>{ if(POS[p]) xs.push(POS[p].x); });
+    childrenOf(id).forEach(c=>{ if(POS[c]) xs.push(POS[c].x); });
+    partnersOf(id).forEach(p=>{ if(POS[p]) xs.push(POS[p].x); });
+    return xs.length? xs.reduce((s,v)=>s+v,0)/xs.length : POS[id].x; }
+  levels.forEach(L=>{ const arr=byLevel[L]; let x=0; for(let i=0;i<arr.length;i++){ if(i>0) x=POS[arr[i-1]].x+gapAt(L,i); POS[arr[i]]={x, y:yOf(arr[i])}; } });
+  for(let it=0; it<120; it++){ const seq = (it%2===0)? levels.slice() : levels.slice().reverse();
+    for(const L of seq){ const arr=byLevel[L], n=arr.length;
+      const idxs = (it%2===0)? [...Array(n).keys()] : [...Array(n).keys()].reverse();
+      for(const i of idxs){ const id=arr[i];
+        const leftMin  = i>0   ? POS[arr[i-1]].x + gapAt(L,i)   : -1e9;
+        const rightMax = i<n-1 ? POS[arr[i+1]].x - gapAt(L,i+1) :  1e9;
+        let t=target(id); if(t<leftMin) t=leftMin; if(t>rightMax) t=rightMax;
+        POS[id].x = t;
+      } } }
+
+  // safety net: guarantee no two cards in a generation overlap, then normalise to a positive margin.
+  const rowsById={}; for(const id in POS){ const y=Math.round(POS[id].y); (rowsById[y]=rowsById[y]||[]).push(id); }
+  for(const y in rowsById){ const r=rowsById[y].sort((a,b)=>POS[a].x-POS[b].x);
+    for(let i=1;i<r.length;i++){ const gap = partnersOf(r[i]).includes(r[i-1])?CPL:MINSP; const need=POS[r[i-1]].x+gap; if(POS[r[i]].x<need) POS[r[i]].x=need; } }
   const xs=Object.values(POS).map(p=>p.x), ys=Object.values(POS).map(p=>p.y);
-  if(xs.length){
-    const minx=Math.min(...xs), miny=Math.min(...ys);
-    Object.values(POS).forEach(p=>{ p.x += 60-minx; p.y += 60-miny; });
-  }
+  if(xs.length){ const minx=Math.min(...xs), miny=Math.min(...ys); Object.values(POS).forEach(p=>{ p.x += 60-minx; p.y += 60-miny; }); }
 }
 
 /* ---------- rendering ---------- */
