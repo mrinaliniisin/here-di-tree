@@ -170,8 +170,14 @@
   .hdr-lines .lbl{color:var(--ink)}
   .hdr-lines .ln{display:flex;align-items:center;gap:4px}
   .hdr-lines label{display:flex;align-items:center;gap:3px;cursor:pointer}
-  #treeTitle{position:absolute;top:14px;left:50%;transform:translateX(-50%);z-index:15;pointer-events:none;max-width:72%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:19px;font-weight:600;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:22px;box-shadow:var(--shadow);padding:6px 20px}
-  #treeTitle:empty{display:none}
+  #treeTitle{position:absolute;top:14px;left:50%;transform:translateX(-50%);z-index:18;max-width:72%}
+  .tt-btn{display:inline-flex;align-items:center;gap:9px;max-width:100%;font:inherit;font-size:19px;font-weight:600;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:22px;box-shadow:var(--shadow);padding:6px 16px 6px 20px;cursor:pointer}
+  .tt-btn:hover{border-color:var(--accent)}
+  .tt-btn #treeTitleName{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tt-caret{font-size:12px;color:var(--muted);flex:none}
+  #treeTitle .drop{left:50%;transform:translateX(-50%);max-height:52vh;overflow:auto;max-width:min(320px,80vw)}
+  #treeTitle .drop button{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #treeTitle .drop button.cur{font-weight:700;color:var(--accent)}
   #legend{position:absolute;right:12px;bottom:12px;z-index:20;pointer-events:none;transform-origin:bottom right;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);padding:8px 11px;font-size:12px;color:var(--ink)}
   #legend h4{margin:0 0 6px;font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600}
   #legend .row{display:flex;align-items:center;gap:8px;padding:2px 0;white-space:nowrap}
@@ -327,7 +333,10 @@
     </div>
     <div id="pop"></div>
     <div id="toast"></div>
-    <div id="treeTitle"></div>
+    <div id="treeTitle" class="menu">
+      <button class="tt-btn" id="treeTitleBtn" type="button" title="Switch family tree"><span id="treeTitleName"></span><span class="tt-caret">▾</span></button>
+      <div class="drop" id="treeTitleDrop"></div>
+    </div>
     <div id="legend" style="display:none"></div>
   </div>
 </div>
@@ -668,7 +677,7 @@ function renameTree(name){
   if(!editable) return;
   const t=treesIndex.list.find(t=>t.id===treesIndex.cur); if(!t) return;
   t.name=(name||"").trim()||t.name; saveTreesIndex(); initTreeSel();
-  const tt=document.getElementById("treeTitle"); if(tt) tt.textContent=curTreeName();
+  const tn=document.getElementById("treeTitleName"); if(tn) tn.textContent=curTreeName();
   toast("Renamed");
 }
 function deleteTree(){
@@ -1048,7 +1057,7 @@ function render(){
   ensureOpts();
   recalcCardMetrics();
   computeGenerations();
-  const tt=document.getElementById("treeTitle"); if(tt) tt.textContent = curTreeName();   // canvas title = current tree name
+  const tn=document.getElementById("treeTitleName"); if(tn) tn.textContent = curTreeName();   // canvas title = current tree name
   if(state.opts.treeView==="multiple"){
     renderMultiple();
     document.getElementById("hint").style.display = Object.keys(state.people).length? "none":"block";
@@ -1751,6 +1760,22 @@ document.getElementById("btnTreeNew").onclick=()=>{ if(!editable)return; const n
 document.getElementById("btnTreeRename").onclick=()=>{ if(!editable)return; const n=prompt("Rename this family tree:",curTreeName()); if(n!==null) renameTree(n); };
 document.getElementById("btnTreeDelete").onclick=deleteTree;
 document.getElementById("optSampleSel").addEventListener("change",e=>{ const k=e.target.value; e.target.value=""; if(k) loadSample(k); });
+/* ---------- canvas title = tree switcher dropdown ---------- */
+const treeTitle=document.getElementById("treeTitle"), treeTitleDrop=document.getElementById("treeTitleDrop");
+function buildTreeTitleMenu(){
+  const tn=document.getElementById("treeTitleName"); if(tn) tn.textContent=curTreeName();
+  treeTitleDrop.innerHTML = treesIndex.list.map(t=>`<button data-tid="${esc(t.id)}"${t.id===treesIndex.cur?' class="cur"':''}>${esc(t.name)}</button>`).join("")
+    + `<div class="sep"></div><button data-tid="__new">＋ New tree…</button>`;
+}
+document.getElementById("treeTitleBtn").onclick=e=>{ e.stopPropagation(); const open=treeTitle.classList.contains("open"); if(!open) buildTreeTitleMenu(); treeTitle.classList.toggle("open"); };
+document.addEventListener("click",()=>treeTitle.classList.remove("open"));
+treeTitleDrop.addEventListener("click",e=>{
+  const b=e.target.closest("button[data-tid]"); if(!b) return;
+  treeTitle.classList.remove("open");
+  const id=b.dataset.tid;
+  if(id==="__new"){ const n=prompt("Name for the new family tree:","New tree"); if(n!==null) newTree(n); }
+  else switchTree(id);
+});
 /* ---------- backups (nightly + on demand, written to disk by serve.py) ---------- */
 const LS_BACKUP="hd.backup";               // { treeId: "YYYY-MM-DD" } last backup date per tree
 function todayStr(){ const d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
