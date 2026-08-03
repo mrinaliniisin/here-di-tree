@@ -62,6 +62,7 @@
   .node .nm{font-size:13px;font-weight:500;fill:var(--ink)}
   .node.deceased .nm{fill:var(--muted)}
   .node.flash .card{stroke:#f6a11a;stroke-width:4;filter:drop-shadow(0 0 6px #f6a11a)}
+  .node.tour-hl .card{stroke:#f6a11a;stroke-width:4;filter:drop-shadow(0 0 7px rgba(246,161,26,.85))}
   .node .pr{font-size:11px;font-style:italic;fill:var(--muted)}
   .node .dt{font-size:11px;fill:var(--muted)}
   .node .home{font-size:11px}
@@ -1609,7 +1610,9 @@ document.getElementById("btnRedo").onclick=redo;
 const TOUR=[
   {el:null, title:"Welcome to Here-Di-Tree 🌳", body:"A private, local-first family tree that lives entirely in your browser — no account, no cloud. Here's a 30-second tour."},
   {el:"#stage", title:"Your canvas", body:"<b>Drag</b> anywhere to pan and <b>scroll</b> to zoom. <b>Click a person's card</b> to open its menu — add a parent, partner, brother/sister, or child."},
-  {el:"#optTreeView", title:"Tree views — which to use", body:"<b>Classic</b> shows the whole tree at once — best for small-to-medium trees and for printing.<br><br><b>Partial</b> shows one person plus nearby relatives; click any card to re-centre — best for big trees you explore person-by-person.<br><br><b>Multiple</b> duplicates anyone who belongs to several branches into tidy sub-trees joined by badges — best when marriages between branches make Classic look tangled or stretched."},
+  {el:null, demo:true, title:"Classic view — the whole tree", body:"This is <b>Classic</b> — the <b>entire tree at once</b> (highlighted: this person's immediate family). Best for small-to-medium trees and for <b>printing</b> a full chart.", onEnter:()=>tourShowView("full")},
+  {el:null, demo:true, title:"Partial view — one neighbourhood", body:"<b>Partial</b> shows only the people <b>near your focus person</b> (highlighted) and hides distant branches — <b>click any card to re-centre</b> there. Best for <b>big trees</b> you explore person-by-person.", onEnter:()=>tourShowView("partial")},
+  {el:null, demo:true, title:"Multiple view — untangle cross-links", body:"When branches intermarry, <b>Multiple</b> <b>duplicates</b> the shared person — notice the numbered <b>badge</b> on the highlighted card. Each family stays tidy. Best when Classic looks <b>tangled or stretched</b>.", onEnter:()=>tourShowView("multiple")},
   {el:".zoomctl", title:"Zoom", body:"Use <b>−</b>/<b>+</b> or scroll. <b>Double-click the percentage</b> to type an exact zoom, and 🔓 locks the zoom level."},
   {el:"#btnOptions", title:"Options", body:"<b>Multiple family trees</b>, nightly <b>backups</b>, generation <b>names &amp; colours</b>, sharing, and GEDCOM/JSON <b>import &amp; export</b> all live here."},
   {el:"#btnHelp", title:"Help &amp; shortcuts", body:"Tips and keyboard shortcuts (<kbd>C</kbd>/<kbd>P</kbd>/<kbd>H</kbd>/<kbd>B</kbd> add relatives, <kbd>E</kbd> edit, <kbd>⌘Z</kbd> undo…). Press <kbd>?</kbd> anytime — and re-run this tour from here."},
@@ -1617,10 +1620,43 @@ const TOUR=[
 ];
 let tourI=0;
 const tourWrap=document.getElementById("tourWrap"), tourSpot=document.getElementById("tourSpot"), tourTip=document.getElementById("tourTip");
-function startTour(){ helpWrap.classList.remove("open"); tourI=0; tourWrap.classList.add("open"); showTourStep(); }
-function endTour(){ tourWrap.classList.remove("open"); try{ localStorage.setItem("hd.tourDone","1"); }catch(e){} }
+let tourPrevView=null;
+function startTour(){ helpWrap.classList.remove("open"); tourPrevView=state.opts.treeView; tourI=0; tourWrap.classList.add("open"); showTourStep(); }
+function endTour(){
+  tourWrap.classList.remove("open"); clearTourHL();
+  if(tourPrevView && state.opts.treeView!==tourPrevView){   // put the view back how the user had it
+    state.opts.treeView=tourPrevView; const sel=document.getElementById("optTreeView"); if(sel) sel.value=tourPrevView;
+    document.getElementById("optGensWrap").style.display=(tourPrevView==="partial"?"":"none");
+    if(tourPrevView==="partial") activeId=state.home;
+    render(); requestAnimationFrame(()=>homeView());
+  }
+  try{ localStorage.setItem("hd.tourDone","1"); }catch(e){}
+}
 function tourElVisible(sel){ const el=document.querySelector(sel); return (el && el.offsetParent!==null) ? el : null; }
+function clearTourHL(){ document.querySelectorAll("#layerNodes .node.tour-hl").forEach(g=>g.classList.remove("tour-hl")); }
+function tourHomeFamily(){
+  const h=state.home; if(!h||!state.people[h]) return Object.keys(state.people).slice(0,5);
+  const s=new Set([h]); const pu=parentUnion(h);
+  if(pu){ if(pu.a)s.add(pu.a); if(pu.b)s.add(pu.b); pu.children.forEach(c=>s.add(c)); }
+  unionsOf(h).forEach(u=>{ const o=partnerOf(u,h); if(o)s.add(o); u.children.forEach(c=>s.add(c)); });
+  return [...s].filter(id=>state.people[id]);
+}
+function tourHL(ids){ clearTourHL(); ids.forEach(id=>document.querySelectorAll('#layerNodes .node[data-id="'+id+'"]').forEach(g=>g.classList.add("tour-hl"))); if(ids.length) panToNodes(ids); }
+function tourShowView(view){
+  if(!Object.keys(state.people).length) loadSampleHere("friends");   // need a populated tree to demonstrate (only when empty)
+  state.opts.treeView=view; const sel=document.getElementById("optTreeView"); if(sel) sel.value=view;
+  document.getElementById("optGensWrap").style.display=(view==="partial"?"":"none");
+  if(view==="partial") activeId=state.home;
+  render();
+  requestAnimationFrame(()=>{
+    let ids;
+    if(view==="multiple"){ const dup=Object.keys(BADGES)[0]; ids=dup?[dup]:tourHomeFamily(); }
+    else ids=tourHomeFamily();
+    tourHL(ids);
+  });
+}
 function showTourStep(){
+  clearTourHL();
   while(tourI<TOUR.length && TOUR[tourI].el && !tourElVisible(TOUR[tourI].el)) tourI++;   // skip hidden targets
   if(tourI>=TOUR.length){ endTour(); return; }
   const s=TOUR[tourI], last=tourI===TOUR.length-1;
@@ -1628,9 +1664,11 @@ function showTourStep(){
     `<div class="tour-actions"><button class="tour-skip" data-t="skip">Skip</button><span class="sp"></span>`+
     (tourI>0?`<button data-t="back">Back</button>`:``)+
     `<button class="primary" data-t="next">${last?"Done":"Next →"}</button></div>`;
-  positionTour(s.el ? document.querySelector(s.el) : null);
+  positionTour(s);
+  if(s.onEnter) s.onEnter();
 }
-function positionTour(el){
+function positionTour(s){
+  const el = s.el ? document.querySelector(s.el) : null;
   if(el){
     const r=el.getBoundingClientRect(), pad=8;
     tourWrap.style.background="transparent"; tourSpot.style.display="block";
@@ -1640,6 +1678,11 @@ function positionTour(el){
     let top=r.bottom+12; if(top+th>window.innerHeight-12) top=Math.max(12, r.top-th-12);
     let left=Math.max(12, Math.min(r.left, window.innerWidth-tw-12));
     tourTip.style.left=left+"px"; tourTip.style.top=top+"px";
+  } else if(s.demo){   // view demo: don't dim the tree; tooltip sits at the bottom, tree portion is highlighted
+    tourWrap.style.background="transparent"; tourSpot.style.display="none";
+    const tw=tourTip.offsetWidth, th=tourTip.offsetHeight;
+    tourTip.style.left=Math.round(window.innerWidth/2-tw/2)+"px";
+    tourTip.style.top=Math.max(12, window.innerHeight-th-22)+"px";
   } else {
     tourWrap.style.background="rgba(20,18,15,.55)"; tourSpot.style.display="none";
     const tw=tourTip.offsetWidth, th=tourTip.offsetHeight;
