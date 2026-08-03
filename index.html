@@ -170,6 +170,8 @@
   .hdr-lines .lbl{color:var(--ink)}
   .hdr-lines .ln{display:flex;align-items:center;gap:4px}
   .hdr-lines label{display:flex;align-items:center;gap:3px;cursor:pointer}
+  #treeTitle{position:absolute;top:14px;left:50%;transform:translateX(-50%);z-index:15;pointer-events:none;max-width:72%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:19px;font-weight:600;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:22px;box-shadow:var(--shadow);padding:6px 20px}
+  #treeTitle:empty{display:none}
   #legend{position:absolute;right:12px;bottom:12px;z-index:20;pointer-events:none;transform-origin:bottom right;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);padding:8px 11px;font-size:12px;color:var(--ink)}
   #legend h4{margin:0 0 6px;font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600}
   #legend .row{display:flex;align-items:center;gap:8px;padding:2px 0;white-space:nowrap}
@@ -325,6 +327,7 @@
     </div>
     <div id="pop"></div>
     <div id="toast"></div>
+    <div id="treeTitle"></div>
     <div id="legend" style="display:none"></div>
   </div>
 </div>
@@ -491,26 +494,40 @@ function seed(){
 /* ---------- quick-load sample family trees (simplified for demo) ---------- */
 const SAMPLES = {
   friends: { name:"Friends (TV)", home:"ross", people:[
+    // Geller
     ["jack","Jack","Geller","M"],["judy","Judy","Geller","F"],
     ["ross","Ross","Geller","M"],["monica","Monica","Geller","F"],
-    ["carol","Carol","Willick","F"],["ben","Ben","Geller","M"],
-    ["rachel","Rachel","Green","F"],["emma","Emma","Geller-Green","F"],
-    ["chandler","Chandler","Bing","M"],["erica","Erica","Bing","F"],["jackb","Jack","Bing","M"],
-    ["charles","Charles","Bing","M"],["nora","Nora","Bing","F"],
-    ["phoebe","Phoebe","Buffay","F"],["ursula","Ursula","Buffay","F"],["mike","Mike","Hannigan","M"],
-    ["frank","Frank","Buffay","M"],["lily","Lily","Buffay","F"],
-    ["joey","Joey","Tribbiani","M"],["joseph","Joseph","Tribbiani","M"],["gloria","Gloria","Tribbiani","F"],
-    ["leonard","Dr. Leonard","Green","M"],["sandra","Sandra","Green","F"],["jill","Jill","Green","F"],["amy","Amy","Green","F"]
+    ["carol","Carol","Willick","F"],["susan","Susan","Bunch","F"],["emily","Emily","Waltham","F"],
+    ["ben","Ben","Geller","M"],["emma","Emma","Geller-Green","F"],
+    // Bing
+    ["charles","Charles","Bing","M"],["nora","Nora Tyler","Bing","F"],["chandler","Chandler","Bing","M"],
+    ["erica","Erica","Bing","F"],["jackb","Jack","Bing","M"],
+    // Green
+    ["leonard","Dr. Leonard","Green","M"],["sandra","Sandra","Green","F"],
+    ["rachel","Rachel","Green","F"],["jill","Jill","Green","F"],["amy","Amy","Green","F"],
+    // Tribbiani (Joey + 7 sisters)
+    ["joseph","Joseph Sr.","Tribbiani","M"],["gloria","Gloria","Tribbiani","F"],["joey","Joey","Tribbiani","M"],
+    ["maryangela","Mary Angela","Tribbiani","F"],["marytherese","Mary Therese","Tribbiani","F"],["gina","Gina","Tribbiani","F"],
+    ["dina","Dina","Tribbiani","F"],["tina","Tina","Tribbiani","F"],["veronica","Veronica","Tribbiani","F"],["cookie","Cookie","Tribbiani","F"],
+    // Buffay
+    ["frank","Frank Sr.","Buffay","M"],["lily","Lily","Buffay","F"],["phoebe","Phoebe","Buffay","F"],["ursula","Ursula","Buffay","F"],
+    ["frankjr","Frank Jr.","Buffay","M"],["alice","Alice","Knight","F"],
+    ["fjj","Frank Jr. Jr.","Buffay","M"],["leslie","Leslie","Buffay","F"],["chandlerb","Chandler","Buffay","F"],
+    ["mike","Mike","Hannigan","M"]
   ], unions:[
     ["jack","judy",["ross","monica"]],
     ["ross","carol",["ben"]],
+    ["carol","susan",[]],
+    ["ross","emily",[]],
     ["ross","rachel",["emma"]],
-    ["monica","chandler",["erica","jackb"]],
     ["charles","nora",["chandler"]],
+    ["monica","chandler",["erica","jackb"]],
+    ["leonard","sandra",["rachel","jill","amy"]],
+    ["joseph","gloria",["joey","maryangela","marytherese","gina","dina","tina","veronica","cookie"]],
     ["frank","lily",["phoebe","ursula"]],
-    ["mike","phoebe",[]],
-    ["joseph","gloria",["joey"]],
-    ["leonard","sandra",["rachel","jill","amy"]]
+    ["frank",null,["frankjr"]],
+    ["frankjr","alice",["fjj","leslie","chandlerb"]],
+    ["mike","phoebe",[]]
   ]},
   got: { name:"Game of Thrones", home:"jon", people:[
     ["rickard","Rickard","Stark","M"],["lyarra","Lyarra","Stark","F"],
@@ -650,7 +667,9 @@ function loadSampleHere(key){
 function renameTree(name){
   if(!editable) return;
   const t=treesIndex.list.find(t=>t.id===treesIndex.cur); if(!t) return;
-  t.name=(name||"").trim()||t.name; saveTreesIndex(); initTreeSel(); toast("Renamed");
+  t.name=(name||"").trim()||t.name; saveTreesIndex(); initTreeSel();
+  const tt=document.getElementById("treeTitle"); if(tt) tt.textContent=curTreeName();
+  toast("Renamed");
 }
 function deleteTree(){
   if(!editable) return;
@@ -1029,6 +1048,7 @@ function render(){
   ensureOpts();
   recalcCardMetrics();
   computeGenerations();
+  const tt=document.getElementById("treeTitle"); if(tt) tt.textContent = curTreeName();   // canvas title = current tree name
   if(state.opts.treeView==="multiple"){
     renderMultiple();
     document.getElementById("hint").style.display = Object.keys(state.people).length? "none":"block";
