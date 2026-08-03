@@ -15,3 +15,6 @@ my-family*
 # Editor / deps
 node_modules/
 .vscode/
+
+# Local-only sample character images — never commit (copyright)
+sample-photos/

@@ -303,9 +303,11 @@
       <div class="hint-sub">then click anyone to add parents, a partner, siblings or children.</div>
       <div class="hint-or"><span>or explore a sample tree</span></div>
       <div class="sample-btns">
-        <button class="btn" data-sample="friends" style="pointer-events:auto">👫 Friends</button>
-        <button class="btn" data-sample="got" style="pointer-events:auto">🐉 Game of Thrones</button>
-        <button class="btn" data-sample="tata" style="pointer-events:auto">🏛 Ratan Tata family</button>
+        <button class="btn" data-sample="friends" style="pointer-events:auto">👫 Friends (TV)</button>
+        <button class="btn" data-sample="got" style="pointer-events:auto">🐉 Game of Thrones (TV)</button>
+        <button class="btn" data-sample="outlander" style="pointer-events:auto">🧭 Outlander (TV)</button>
+        <button class="btn" data-sample="simpsons" style="pointer-events:auto">🍩 The Simpsons (TV)</button>
+        <button class="btn" data-sample="tata" style="pointer-events:auto">🏛 Ratan Tata Family (Business)</button>
       </div>
     </div>
     <div id="pop"></div>
@@ -411,7 +413,7 @@
       <div class="acc-item"><button class="acc-head" type="button">Support <span class="chev">▸</span></button>
         <div class="acc-body"><p>Found a bug or have an idea? Please open an issue on GitHub:</p><p><a href="https://github.com/mrinaliniisin/here-di-tree" target="_blank" rel="noopener">github.com/mrinaliniisin/here-di-tree</a></p><p>This is a personal project, maintained in spare time — no warranty, but feedback is welcome.</p></div></div>
       <div class="acc-item"><button class="acc-head" type="button">Credits <span class="chev">▸</span></button>
-        <div class="acc-body"><p>Built by <b>Mrinalini S</b> and Claude.</p><p>Rendered with plain <b>SVG</b> and vanilla <b>JavaScript</b> — no frameworks, no dependencies. Concept inspired by Family Echo.</p></div></div>
+        <div class="acc-body"><p>Built by <b>Mrinalini S</b> and Claude.</p><p>Rendered with plain <b>SVG</b> and vanilla <b>JavaScript</b> — no frameworks, no dependencies. Concept inspired by Family Echo.</p><p class="muted" style="font-size:12px">Pictures for demo family trees have been sourced from <a href="https://www.fandom.com/explore" target="_blank" rel="noopener">https://www.fandom.com/explore</a>.</p></div></div>
       <div class="acc-item"><button class="acc-head" type="button">License <span class="chev">▸</span></button>
         <div class="acc-body"><p><b>MIT License.</b> You're free to use, copy, modify, and distribute this software, including for commercial use, provided the copyright notice and permission notice are included.</p><p>The software is provided "as is", without warranty of any kind. See the <b>LICENSE</b> file for full text.</p></div></div>
     </div>
@@ -513,7 +515,34 @@ const SAMPLES = {
     ["frankjr","alice",["fjj","leslie","chandlerb"]],
     ["mike","phoebe",[]]
   ]},
-  got: { name:"Game of Thrones", home:"jon", people:[
+  outlander: { name:"Outlander (TV)", home:"brianna", people:[
+    // MacKenzie grandparents
+    ["jacob","Jacob","MacKenzie","M"],
+    ["colum","Colum","MacKenzie","M"],["dougal","Dougal","MacKenzie","M"],["jocasta","Jocasta","MacKenzie","F"],["ellen","Ellen","MacKenzie","F"],
+    // Fraser
+    ["brian","Brian","Fraser","M"],["jamie","Jamie","Fraser","M"],["jenny","Jenny","Fraser","F"],
+    ["ian","Ian","Murray","M"],["youngjamie","Young Jamie","Murray","M"],["maggiem","Maggie","Murray","F"],["youngian","Young Ian","Murray","M"],
+    // Claire & Frank
+    ["claire","Claire","Beauchamp","F"],["frank","Frank","Randall","M"],
+    // Jamie's other unions
+    ["laoghaire","Laoghaire","MacKimmie","F"],["marsali","Marsali","MacKimmie","F"],["joan","Joan","MacKimmie","F"],
+    ["fergus","Fergus","Fraser","M"],["germain","Germain","Fraser","M"],
+    ["geneva","Geneva","Dunsany","F"],["william","William","Ransom","M"],
+    // Brianna's family
+    ["brianna","Brianna","Fraser","F"],["roger","Roger","MacKenzie","M"],["jemmy","Jeremiah","MacKenzie","M"],["mandy","Amanda","MacKenzie","F"]
+  ], unions:[
+    ["jacob",null,["colum","dougal","ellen","jocasta"]],
+    ["brian","ellen",["jamie","jenny"]],
+    ["jenny","ian",["youngjamie","maggiem","youngian"]],
+    ["jamie","claire",["brianna"]],
+    ["frank","claire",[]],
+    ["jamie","laoghaire",[]],
+    ["laoghaire",null,["marsali","joan"]],
+    ["jamie","geneva",["william"]],
+    ["fergus","marsali",["germain"]],
+    ["brianna","roger",["jemmy","mandy"]]
+  ]},
+  got: { name:"Game of Thrones (TV)", home:"jon", people:[
     ["rickard","Rickard","Stark","M"],["lyarra","Lyarra","Stark","F"],
     ["ned","Eddard (Ned)","Stark","M"],["brandon","Brandon","Stark","M"],["lyanna","Lyanna","Stark","F"],["benjen","Benjen","Stark","M"],
     ["catelyn","Catelyn","Tully","F"],
@@ -539,7 +568,7 @@ const SAMPLES = {
     ["steffon","cassana",["robert","stannis","renly"]],
     ["robert","cersei",["joffrey","myrcella","tommen"]]
   ]},
-  tata: { name:"Ratan Tata family", home:"ratan", people:[
+  tata: { name:"Ratan Tata Family (Business)", home:"ratan", people:[
     ["jamsetji","Jamsetji","Tata","M"],["hirabai","Hirabai","Tata","F"],
     ["dorabji","Dorabji","Tata","M"],["ratanji","Ratanji","Tata","M"],["navajbai","Navajbai","Tata","F"],
     ["naval","Naval","Tata","M"],["sooni","Sooni","Commissariat","F"],["simone","Simone","Tata","F"],
@@ -551,14 +580,50 @@ const SAMPLES = {
     ["naval","sooni",["ratan","jimmy"]],
     ["naval","simone",["noel"]],
     ["noel","aloo",["leah","maya","neville"]]
+  ]},
+  simpsons: { name:"The Simpsons (TV)", home:"bart", avatars:true, people:[
+    ["abe","Abraham","Simpson","M"],["mona","Mona","Simpson","F"],
+    ["herb","Herbert","Powell","M"],
+    ["homer","Homer","Simpson","M"],
+    ["clancy","Clancy","Bouvier","M"],["jacqueline","Jacqueline","Bouvier","F"],
+    ["marge","Marge","Simpson","F"],["patty","Patty","Bouvier","F"],["selma","Selma","Bouvier","F"],["ling","Ling","Bouvier","F"],
+    ["bart","Bart","Simpson","M"],["lisa","Lisa","Simpson","F"],["maggie","Maggie","Simpson","F"]
+  ], unions:[
+    ["abe","mona",["homer"]],
+    ["abe",null,["herb"]],
+    ["clancy","jacqueline",["marge","patty","selma"]],
+    ["homer","marge",["bart","lisa","maggie"]],
+    ["selma",null,["ling"]]
   ]}
 };
+// simple non-copyright placeholder avatar (coloured circle + initials) as a PNG data URL
+function makeInitialAvatar(text, bg, fg){
+  try{
+    const c=document.createElement("canvas"); c.width=c.height=140; const x=c.getContext("2d");
+    x.fillStyle=bg; x.fillRect(0,0,140,140);
+    x.fillStyle=fg; x.font="700 60px Helvetica,Arial,sans-serif"; x.textAlign="center"; x.textBaseline="middle";
+    x.fillText(text,70,76);
+    return c.toDataURL("image/png");
+  }catch(e){ return ""; }
+}
 function buildSample(key){
   const s=SAMPLES[key]; if(!s) return null;
   const people={}, unions={};
   s.people.forEach(([id,g,sur,sex])=>{ people[id]={id,given:g,surname:sur||"",sex:sex||"U",living:true,birth:"",death:"",note:"",profession:"",photo:"",birthPlace:"",deathPlace:"",deathCause:""}; });
+  if(s.avatars) Object.values(people).forEach(p=>{ const t=(p.given||"?").slice(0,2); p.photo=makeInitialAvatar(t.charAt(0).toUpperCase()+t.slice(1).toLowerCase(), "#FED90F", "#5a3d00"); });
   s.unions.forEach(([a,b,kids],i)=>{ const uid="u"+(i+1); unions[uid]={id:uid,a:a||null,b:b||null,children:(kids||[]).filter(c=>people[c])}; });
   return {people,unions,home:(people[s.home]?s.home:s.people[0][0]),seq:1000,theme:state.theme,abbrevSurname:false,opts:defaultOpts()};
+}
+// If the user has supplied real images in the gitignored /sample-photos folder,
+// use sample-photos/<id>.png; otherwise the generated avatar stays. Local-only, never committed.
+function probeSamplePhotos(key){
+  const s=SAMPLES[key]; if(!s||!s.avatars||location.protocol==="file:") return;
+  s.people.forEach(([id])=>{
+    if(!state.people[id]) return;
+    const url="sample-photos/"+id+".jpg", img=new Image();
+    img.onload=()=>{ if(state.people[id]){ state.people[id].photo=url; render(); } };
+    img.src=url;
+  });
 }
 
 function save(){ commitHistory(); try{ localStorage.setItem(LS_KEY, JSON.stringify(state)); }catch(e){} autoSaveGed(); }
@@ -634,6 +699,7 @@ function loadSample(key){
   applyTheme(state.theme||"light"); document.getElementById("abbrevChk").checked=!!state.abbrevSurname;
   initOptsUI(); updZlock(); updateUndoUI();
   render(); requestAnimationFrame(()=>homeView());
+  probeSamplePhotos(key);
   toast('Loaded "'+s.name+'"');
 }
 // Load a sample into the CURRENT (empty) tree — used by the centre-of-canvas picker.
@@ -646,6 +712,7 @@ function loadSampleHere(key){
   applyTheme(state.theme||"light"); document.getElementById("abbrevChk").checked=!!state.abbrevSurname;
   initOptsUI(); updZlock(); updateUndoUI();
   render(); requestAnimationFrame(()=>homeView());
+  probeSamplePhotos(key);
   toast('Loaded "'+s.name+'"');
 }
 function renameTree(name){
@@ -1774,9 +1841,11 @@ function buildTreeTitleMenu(){
   h += `<button data-act="rename">✎ Rename current</button>`;
   h += `<button data-act="delete" class="danger">🗑 Delete current</button>`;
   h += `<div class="sep"></div><div class="tt-label">Load a sample</div>`;
-  h += `<button data-act="sample" data-k="friends">👫 Friends</button>`;
-  h += `<button data-act="sample" data-k="got">🐉 Game of Thrones</button>`;
-  h += `<button data-act="sample" data-k="tata">🏛 Ratan Tata family</button>`;
+  h += `<button data-act="sample" data-k="friends">👫 Friends (TV)</button>`;
+  h += `<button data-act="sample" data-k="got">🐉 Game of Thrones (TV)</button>`;
+  h += `<button data-act="sample" data-k="outlander">🧭 Outlander (TV)</button>`;
+  h += `<button data-act="sample" data-k="simpsons">🍩 The Simpsons (TV)</button>`;
+  h += `<button data-act="sample" data-k="tata">🏛 Ratan Tata Family (Business)</button>`;
   treeTitleDrop.innerHTML=h;
 }
 document.getElementById("treeTitleBtn").onclick=e=>{ e.stopPropagation(); const open=treeTitle.classList.contains("open"); if(!open) buildTreeTitleMenu(); treeTitle.classList.toggle("open"); };
