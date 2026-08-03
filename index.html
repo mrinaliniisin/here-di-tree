@@ -180,10 +180,11 @@
   #treeTitle .drop button.cur{font-weight:700;color:var(--accent)}
   #treeTitle .drop button.danger{color:#a3352b}
   #treeTitle .drop .tt-label{font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);padding:5px 10px 2px}
-  #legend{position:absolute;right:12px;bottom:12px;z-index:20;pointer-events:none;transform-origin:bottom right;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);padding:8px 11px;font-size:12px;color:var(--ink)}
-  #legend h4{margin:0 0 6px;font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600}
-  #legend .row{display:flex;align-items:center;gap:8px;padding:2px 0;white-space:nowrap}
-  #legend .sw{width:14px;height:14px;border-radius:4px;flex:none;border:2px solid}
+  #legends{position:absolute;right:12px;bottom:12px;z-index:20;pointer-events:none;transform-origin:bottom right;display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+  #legend,#sexLegend{background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);padding:8px 11px;font-size:12px;color:var(--ink)}
+  #legend h4,#sexLegend h4{margin:0 0 6px;font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600}
+  #legend .row,#sexLegend .row{display:flex;align-items:center;gap:8px;padding:2px 0;white-space:nowrap}
+  #legend .sw,#sexLegend .sw{width:14px;height:14px;border-radius:4px;flex:none;border:2px solid}
   #genNamesList{display:flex;flex-direction:column;gap:6px}
   .gn-row{display:flex;align-items:center;gap:8px}
   .gn-sw{width:14px;height:14px;border-radius:4px;flex:none;border:2px solid}
@@ -319,7 +320,10 @@
       <button class="tt-btn" id="treeTitleBtn" type="button" title="Switch family tree"><span id="treeTitleName"></span><span class="tt-caret">▾</span></button>
       <div class="drop" id="treeTitleDrop"></div>
     </div>
-    <div id="legend" style="display:none"></div>
+    <div id="legends">
+      <div id="legend" style="display:none"></div>
+      <div id="sexLegend" style="display:none"></div>
+    </div>
   </div>
 </div>
 
@@ -1094,6 +1098,19 @@ function buildLegend(){
   leg.innerHTML='<h4>Generations</h4>'+gens.map(g=>{ const c=genColorLevel(g);
     return `<div class="row"><span class="sw" style="border-color:${c};background:${c}4d"></span><span>${esc(genLabel(g))}</span></div>`; }).join("");
 }
+// Sex/gender legend — shown when cards are coloured by sex (generation colours off).
+// It lives in the same bottom-right stack as the generation legend, so the two never overlap.
+function buildSexLegend(){
+  const el=document.getElementById("sexLegend"); if(!el) return;
+  const people=Object.keys(state.people).length;
+  if(state.opts.genColors!==false || !people){ el.style.display="none"; return; }   // only meaningful in sex-colour mode
+  const sexes=new Set(Object.values(state.people).map(p=>p.sex||"U"));
+  const row=(fill,line,label)=>`<div class="row"><span class="sw" style="border-color:var(${line});background:var(${fill})"></span><span>${label}</span></div>`;
+  let h=row("--male","--male-line","Male")+row("--female","--female-line","Female");
+  if(sexes.has("U")) h+=row("--unknown","--unknown-line","Unknown");
+  el.innerHTML='<h4>Sex</h4>'+h;
+  el.style.display="";
+}
 // Options → Generation names editor (rows keyed by offset-from-home; blank = auto label)
 function renderGenNamesUI(){
   const box=document.getElementById("genNamesList"); if(!box) return;
@@ -1119,7 +1136,7 @@ function render(){
   if(state.opts.treeView==="multiple"){
     renderMultiple();
     document.getElementById("hint").style.display = Object.keys(state.people).length? "none":"block";
-    buildLegend(); save(); return;
+    buildLegend(); buildSexLegend(); save(); return;
   }
   computeLayout();
   // connectors
@@ -1155,7 +1172,7 @@ function render(){
   layerNodes.innerHTML="";
   for(const id in state.people){ const pt=POS[id]; if(!pt) continue; layerNodes.appendChild(makeNodeG(id, pt.x, pt.y, {})); }
   document.getElementById("hint").style.display = Object.keys(state.people).length? "none":"block";
-  buildLegend(); save();
+  buildLegend(); buildSexLegend(); save();
 }
 // Build one card <g>. opts: {faded, badge:{n,color}}. Shared by all tree views.
 function makeNodeG(id, x, y, opts){
@@ -1311,7 +1328,7 @@ function line(x1,y1,x2,y2,kind){
 function applyView(){
   viewport.setAttribute("transform",`translate(${view.tx},${view.ty}) scale(${view.k})`);
   const z=document.getElementById("zpct"); if(z) z.textContent=Math.round(view.k*100)+"%";
-  const leg=document.getElementById("legend"); if(leg) leg.style.transform="scale("+view.k+")";  // legend tracks zoom
+  const leg=document.getElementById("legends"); if(leg) leg.style.transform="scale("+view.k+")";  // legends track zoom
 }
 
 /* ---------- view: pan / zoom / fit ---------- */
