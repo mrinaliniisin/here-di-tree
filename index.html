@@ -45,6 +45,9 @@
   .menu.open .drop{display:block}
   .menu .drop button{display:block;width:100%;text-align:left;border:none;background:none;padding:8px 10px;border-radius:7px;cursor:pointer;font:inherit;font-size:13px;color:var(--ink)}
   .menu .drop button:hover{background:var(--ctl-hover)}
+  .menu .drop button:disabled{opacity:.4;cursor:default}
+  .menu .drop button:disabled:hover{background:none}
+  .tt-tag{font-size:10px;font-weight:600;color:var(--muted);border:1px solid var(--line);border-radius:5px;padding:0 4px;margin-left:4px;vertical-align:middle}
   .menu .drop .sep{height:1px;background:var(--line);margin:5px 4px}
   #stage{flex:1;position:relative;overflow:hidden;touch-action:none;cursor:grab}
   #stage.grabbing,#stage.grabbing .node{cursor:grabbing}
@@ -464,7 +467,20 @@ if(!treesIndex || !Array.isArray(treesIndex.list) || !treesIndex.list.length){
   treesIndex = { cur:"v1", list:[{id:"v1", name:"My family tree"}] };
 }
 if(!treesIndex.list.some(t=>t.id===treesIndex.cur)) treesIndex.cur = treesIndex.list[0].id;
-function saveTreesIndex(){ try{ localStorage.setItem(LS_TREES, JSON.stringify(treesIndex)); }catch(e){} }
+// Demo/sample trees are session-only sandboxes: they sit in the in-memory registry but are
+// NEVER written to disk, so a page refresh discards both the tree and any edits made to it.
+let demoState = {};                                   // in-memory demo-tree data, keyed by tree id
+function treeEntry(id){ return treesIndex.list.find(t=>t.id===id); }
+function isDemo(id){ const t=treeEntry(id); return !!(t && t.demo); }
+function demoKey(id){ const t=treeEntry(id); return t && t.sampleKey; }
+function saveTreesIndex(){
+  try{
+    const real = treesIndex.list.filter(t=>!t.demo);            // strip demo trees — they never persist
+    let cur = treesIndex.cur;
+    if(!real.some(t=>t.id===cur)) cur = (real[0]||{}).id;       // if a demo is current, remember a real tree for next boot
+    localStorage.setItem(LS_TREES, JSON.stringify({cur, list:real}));
+  }catch(e){}
+}
 saveTreesIndex();
 let LS_KEY = treeKey(treesIndex.cur);       // storage key of the CURRENTLY-loaded tree
 
@@ -626,7 +642,12 @@ function probeSamplePhotos(key){
   });
 }
 
-function save(){ commitHistory(); try{ localStorage.setItem(LS_KEY, JSON.stringify(state)); }catch(e){} autoSaveGed(); }
+function save(){
+  commitHistory();
+  if(isDemo(treesIndex.cur)){ demoState[treesIndex.cur]=state; return; }   // sandbox: keep demo edits in memory only, never touch disk/GED
+  try{ localStorage.setItem(LS_KEY, JSON.stringify(state)); }catch(e){}
+  autoSaveGed();
+}
 /* ---------- undo / redo (genealogical data history) ---------- */
 let undoStack=[], redoStack=[], lastHist=null;
 const HIST_MAX=60;
@@ -666,18 +687,22 @@ function emptyState(){ return { people:{}, unions:{}, home:null, seq:100, theme:
 function curTreeName(){ const t=treesIndex.list.find(t=>t.id===treesIndex.cur); return t?t.name:"Family tree"; }
 // Load a different tree into view (persists the current one first). Resets history/selection.
 function loadTreeInto(id, isNew){
-  save();                                   // persist the outgoing tree
+  save();                                   // persist the outgoing tree (demo → cached in memory)
   treesIndex.cur = id; saveTreesIndex();
   LS_KEY = treeKey(id);
-  state = isNew ? emptyState() : (load() || emptyState());
+  const cached = isDemo(id) ? demoState[id] : null;
+  state = isNew ? emptyState()
+        : isDemo(id) ? (cached || buildSample(demoKey(id)))   // demo: restore session edits, else rebuild pristine from sample
+        : (load() || emptyState());
   ensureOpts();
   undoStack=[]; redoStack=[]; lastHist=null;
   selected=null; activeId = state.home || null;
-  save();                                   // persist the freshly-loaded/created tree + mirror to disk
+  save();                                   // persist the freshly-loaded/created tree (demo → memory only)
   applyTheme(state.theme||"light");
   document.getElementById("abbrevChk").checked = !!state.abbrevSurname;
   initOptsUI(); updZlock(); updateUndoUI();
   render(); requestAnimationFrame(()=>homeView());
+  if(isDemo(id) && !cached) probeSamplePhotos(demoKey(id));   // freshly built demo → swap in local photos if present
 }
 function switchTree(id){ if(id!==treesIndex.cur && treesIndex.list.some(t=>t.id===id)) loadTreeInto(id,false); }
 function newTree(name){
@@ -687,36 +712,24 @@ function newTree(name){
   loadTreeInto(id, true);
   toast('Created "'+curTreeName()+'"');
 }
-function loadSample(key){
+// Open a demo/sample tree as a session-only sandbox. Idempotent: reuses this session's demo
+// tree for the sample if one already exists (so the switcher never fills with duplicates), and
+// an explicit load always starts from a pristine copy. The user's real trees are left untouched.
+function openSample(key){
   const s=SAMPLES[key]; if(!s) return;
-  const id = "t"+Date.now().toString(36)+Math.floor(Math.random()*1e4).toString(36);
-  save();                                     // persist current tree
-  treesIndex.list.push({id, name:s.name});
-  treesIndex.cur=id; saveTreesIndex(); LS_KEY=treeKey(id);
-  state=buildSample(key); ensureOpts();
-  undoStack=[]; redoStack=[]; lastHist=null; selected=null; activeId=state.home;
-  save();
-  applyTheme(state.theme||"light"); document.getElementById("abbrevChk").checked=!!state.abbrevSurname;
-  initOptsUI(); updZlock(); updateUndoUI();
-  render(); requestAnimationFrame(()=>homeView());
-  probeSamplePhotos(key);
-  toast('Loaded "'+s.name+'"');
-}
-// Load a sample into the CURRENT (empty) tree — used by the centre-of-canvas picker.
-function loadSampleHere(key){
-  const s=SAMPLES[key]; if(!s) return;
-  state=buildSample(key); ensureOpts();
-  undoStack=[]; redoStack=[]; lastHist=null; selected=null; activeId=state.home;
-  const t=treesIndex.list.find(t=>t.id===treesIndex.cur); if(t){ t.name=s.name; saveTreesIndex(); }   // name this tree after the sample
-  save();
-  applyTheme(state.theme||"light"); document.getElementById("abbrevChk").checked=!!state.abbrevSurname;
-  initOptsUI(); updZlock(); updateUndoUI();
-  render(); requestAnimationFrame(()=>homeView());
-  probeSamplePhotos(key);
+  let entry=treesIndex.list.find(t=>t.demo && t.sampleKey===key);
+  if(!entry){
+    const id = "t"+Date.now().toString(36)+Math.floor(Math.random()*1e4).toString(36);
+    entry={id, name:s.name, demo:true, sampleKey:key};
+    treesIndex.list.push(entry);
+  }
+  delete demoState[entry.id];                 // explicit load = fresh pristine copy
+  loadTreeInto(entry.id, false);              // demo branch builds from the sample + probes photos
   toast('Loaded "'+s.name+'"');
 }
 function renameTree(name){
   if(!editable) return;
+  if(isDemo(treesIndex.cur)){ toast("Sample trees can't be renamed"); return; }
   const t=treesIndex.list.find(t=>t.id===treesIndex.cur); if(!t) return;
   t.name=(name||"").trim()||t.name; saveTreesIndex(); initTreeSel();
   const tn=document.getElementById("treeTitleName"); if(tn) tn.textContent=curTreeName();
@@ -724,15 +737,18 @@ function renameTree(name){
 }
 function deleteTree(){
   if(!editable) return;
-  if(treesIndex.list.length<2){ alert("Can't delete the only tree. Create another first."); return; }
+  if(isDemo(treesIndex.cur)){ toast("Sample trees can't be deleted — refresh to clear it"); return; }
+  if(treesIndex.list.filter(t=>!t.demo).length<2){ alert("Can't delete your only tree. Create another first."); return; }
   const gone=curTreeName();
   if(!confirm('Delete the tree "'+gone+'"?\n\nThis removes it from this browser. Export it first if you want a backup.')) return;
   try{ localStorage.removeItem(LS_KEY); }catch(e){}
   treesIndex.list = treesIndex.list.filter(t=>t.id!==treesIndex.cur);
-  const nextId = treesIndex.list[0].id;
+  const nextId = (treesIndex.list.find(t=>!t.demo) || treesIndex.list[0]).id;   // prefer a real tree
   treesIndex.cur = nextId; saveTreesIndex();
   LS_KEY = treeKey(nextId);
-  state = load() || emptyState(); ensureOpts();
+  const cached = isDemo(nextId) ? demoState[nextId] : null;
+  state = isDemo(nextId) ? (cached || buildSample(demoKey(nextId))) : (load() || emptyState());
+  ensureOpts();
   undoStack=[]; redoStack=[]; lastHist=null; selected=null; activeId=state.home||null;
   applyTheme(state.theme||"light"); document.getElementById("abbrevChk").checked=!!state.abbrevSurname;
   initOptsUI(); updZlock(); updateUndoUI();
@@ -1664,7 +1680,7 @@ modalWrap.addEventListener("pointerdown",e=>{ if(e.target===modalWrap) document.
 
 /* ---------- toolbar ---------- */
 document.getElementById("btnAddCenter").onclick=()=>{ if(!editable) return; const first=!Object.keys(state.people).length; const id=addPerson({}); if(first){ state.home=id; activeId=id; } editPerson(id,"Add the first person"); };
-document.getElementById("hint").addEventListener("click",e=>{ const b=e.target.closest("button[data-sample]"); if(b) loadSampleHere(b.dataset.sample); });
+document.getElementById("hint").addEventListener("click",e=>{ const b=e.target.closest("button[data-sample]"); if(b) openSample(b.dataset.sample); });
 /* help + about modals */
 const helpWrap=document.getElementById("helpWrap"), aboutWrap=document.getElementById("aboutWrap");
 function openHelp(){ aboutWrap.classList.remove("open"); helpWrap._resetDrag&&helpWrap._resetDrag(); helpWrap.classList.add("open"); }
@@ -1710,7 +1726,7 @@ function tourHomeFamily(){
 }
 function tourHL(ids){ clearTourHL(); ids.forEach(id=>document.querySelectorAll('#layerNodes .node[data-id="'+id+'"]').forEach(g=>g.classList.add("tour-hl"))); if(ids.length) panToNodes(ids); }
 function tourShowView(view){
-  if(!Object.keys(state.people).length) loadSampleHere("friends");   // need a populated tree to demonstrate (only when empty)
+  if(!Object.keys(state.people).length) openSample("friends");   // need a populated tree to demonstrate (only when empty)
   state.opts.treeView=view; const sel=document.getElementById("optTreeView"); if(sel) sel.value=view;
   document.getElementById("optGensWrap").style.display=(view==="partial"?"":"none");
   if(view==="partial") activeId=state.home;
@@ -1834,12 +1850,13 @@ function initTreeSel(){
 const treeTitle=document.getElementById("treeTitle"), treeTitleDrop=document.getElementById("treeTitleDrop");
 function buildTreeTitleMenu(){
   const tn=document.getElementById("treeTitleName"); if(tn) tn.textContent=curTreeName();
+  const demoCur = isDemo(treesIndex.cur);
   let h = `<div class="tt-label">Switch tree</div>`;
-  h += treesIndex.list.map(t=>`<button data-act="switch" data-tid="${esc(t.id)}"${t.id===treesIndex.cur?' class="cur"':''}>${esc(t.name)}</button>`).join("");
+  h += treesIndex.list.map(t=>`<button data-act="switch" data-tid="${esc(t.id)}"${t.id===treesIndex.cur?' class="cur"':''}>${esc(t.name)}${t.demo?' <span class="tt-tag">sample</span>':''}</button>`).join("");
   h += `<div class="sep"></div>`;
   h += `<button data-act="new">＋ New tree…</button>`;
-  h += `<button data-act="rename">✎ Rename current</button>`;
-  h += `<button data-act="delete" class="danger">🗑 Delete current</button>`;
+  h += `<button data-act="rename"${demoCur?' disabled title="Sample trees can&#39;t be renamed"':''}>✎ Rename current</button>`;
+  h += `<button data-act="delete" class="danger"${demoCur?' disabled title="Sample trees can&#39;t be deleted"':''}>🗑 Delete current</button>`;
   h += `<div class="sep"></div><div class="tt-label">Load a sample</div>`;
   h += `<button data-act="sample" data-k="friends">👫 Friends (TV)</button>`;
   h += `<button data-act="sample" data-k="got">🐉 Game of Thrones (TV)</button>`;
@@ -1858,7 +1875,7 @@ treeTitleDrop.addEventListener("click",e=>{
   else if(act==="new"){ const n=prompt("Name for the new family tree:","New tree"); if(n!==null) newTree(n); }
   else if(act==="rename"){ const n=prompt("Rename this family tree:",curTreeName()); if(n!==null) renameTree(n); }
   else if(act==="delete") deleteTree();
-  else if(act==="sample") loadSample(b.dataset.k);
+  else if(act==="sample") openSample(b.dataset.k);
 });
 /* ---------- backups (nightly + on demand, written to disk by serve.py) ---------- */
 const LS_BACKUP="hd.backup";               // { treeId: "YYYY-MM-DD" } last backup date per tree
