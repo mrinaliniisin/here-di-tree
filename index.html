@@ -127,6 +127,11 @@
   /* first-run walkthrough */
   #tourWrap{position:fixed;inset:0;z-index:200;display:none}
   #tourWrap.open{display:block}
+  /* brief full-page dim that pulses each time a step appears, so the tour UI grabs attention */
+  #tourFlash{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none}
+  #tourFlash.pulse{animation:tourFlashPulse .9s ease-in-out}
+  @keyframes tourFlashPulse{0%{opacity:0}22%{opacity:.5}55%{opacity:.5}100%{opacity:0}}
+  @media (prefers-reduced-motion:reduce){ #tourFlash.pulse{animation:none} }
   #tourSpot{position:absolute;border-radius:10px;outline:2px solid var(--accent);box-shadow:0 0 0 9999px rgba(20,18,15,.55);transition:left .25s,top .25s,width .25s,height .25s;pointer-events:none}
   #tourTip{position:absolute;max-width:300px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:13px 15px;font-size:13px;line-height:1.5}
   #tourTip h3{margin:2px 0 6px;font-size:15px}
@@ -415,7 +420,7 @@
   </div>
 </div>
 
-<div id="tourWrap"><div id="tourSpot"></div><div id="tourTip"></div></div>
+<div id="tourWrap"><div id="tourFlash"></div><div id="tourSpot"></div><div id="tourTip"></div></div>
 
 <div id="aboutWrap" class="overlay">
   <div class="modal">
@@ -1854,7 +1859,8 @@ const TOUR=[
   {el:null, title:"You're all set! 🎉", body:"Unlock editing, then click any card to start adding relatives. Your tree auto-saves in this browser."}
 ];
 let tourI=0;
-const tourWrap=document.getElementById("tourWrap"), tourSpot=document.getElementById("tourSpot"), tourTip=document.getElementById("tourTip");
+const tourWrap=document.getElementById("tourWrap"), tourSpot=document.getElementById("tourSpot"), tourTip=document.getElementById("tourTip"), tourFlash=document.getElementById("tourFlash");
+function pulseTourFlash(){ tourFlash.classList.remove("pulse"); void tourFlash.offsetWidth; tourFlash.classList.add("pulse"); }
 let tourPrevView=null;
 function startTour(){ helpWrap.classList.remove("open"); tourPrevView=state.opts.treeView; tourI=0; tourWrap.classList.add("open"); showTourStep(); }
 function endTour(){
@@ -1900,6 +1906,7 @@ function showTourStep(){
     (tourI>0?`<button data-t="back">Back</button>`:``)+
     `<button class="primary" data-t="next">${last?"Done":"Next →"}</button></div>`;
   positionTour(s);
+  pulseTourFlash();
   if(s.onEnter) s.onEnter();
 }
 function positionTour(s){
