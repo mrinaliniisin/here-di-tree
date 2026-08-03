@@ -178,6 +178,8 @@
   #treeTitle .drop{left:50%;transform:translateX(-50%);max-height:52vh;overflow:auto;max-width:min(320px,80vw)}
   #treeTitle .drop button{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #treeTitle .drop button.cur{font-weight:700;color:var(--accent)}
+  #treeTitle .drop button.danger{color:#a3352b}
+  #treeTitle .drop .tt-label{font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);padding:5px 10px 2px}
   #legend{position:absolute;right:12px;bottom:12px;z-index:20;pointer-events:none;transform-origin:bottom right;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);padding:8px 11px;font-size:12px;color:var(--ink)}
   #legend h4{margin:0 0 6px;font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600}
   #legend .row{display:flex;align-items:center;gap:8px;padding:2px 0;white-space:nowrap}
@@ -232,22 +234,6 @@
     <input type="file" id="file" accept=".json,.ged,.gedcom,application/json,text/plain">
   </header>
   <div id="optsPanel" hidden>
-    <fieldset><legend>Family trees</legend>
-      <div class="tree-row">
-        <select id="optTreeSel" title="Switch family tree"></select>
-        <button class="btn" id="btnTreeNew" title="Create a new tree">＋ New</button>
-        <button class="btn" id="btnTreeRename" title="Rename current tree">Rename</button>
-        <button class="btn danger-btn" id="btnTreeDelete" title="Delete current tree">Delete</button>
-      </div>
-      <div class="tree-row" style="margin-top:7px">
-        <select id="optSampleSel" title="Load a sample tree into a new tab">
-          <option value="">＋ Load a sample tree…</option>
-          <option value="friends">Friends (TV)</option>
-          <option value="got">Game of Thrones</option>
-          <option value="tata">Ratan Tata family</option>
-        </select>
-      </div>
-    </fieldset>
     <fieldset><legend>Show on cards</legend>
       <div class="show-grid">
         <label><input type="checkbox" data-show="profession"> Profession</label>
@@ -1755,26 +1741,33 @@ function initTreeSel(){
   sel.innerHTML=treesIndex.list.map(t=>`<option value="${esc(t.id)}">${esc(t.name)}</option>`).join("");
   sel.value=treesIndex.cur;
 }
-document.getElementById("optTreeSel").addEventListener("change",e=>switchTree(e.target.value));
-document.getElementById("btnTreeNew").onclick=()=>{ if(!editable)return; const n=prompt("Name for the new family tree:","New tree"); if(n!==null) newTree(n); };
-document.getElementById("btnTreeRename").onclick=()=>{ if(!editable)return; const n=prompt("Rename this family tree:",curTreeName()); if(n!==null) renameTree(n); };
-document.getElementById("btnTreeDelete").onclick=deleteTree;
-document.getElementById("optSampleSel").addEventListener("change",e=>{ const k=e.target.value; e.target.value=""; if(k) loadSample(k); });
-/* ---------- canvas title = tree switcher dropdown ---------- */
+/* ---------- canvas title = tree switcher + manager dropdown ---------- */
 const treeTitle=document.getElementById("treeTitle"), treeTitleDrop=document.getElementById("treeTitleDrop");
 function buildTreeTitleMenu(){
   const tn=document.getElementById("treeTitleName"); if(tn) tn.textContent=curTreeName();
-  treeTitleDrop.innerHTML = treesIndex.list.map(t=>`<button data-tid="${esc(t.id)}"${t.id===treesIndex.cur?' class="cur"':''}>${esc(t.name)}</button>`).join("")
-    + `<div class="sep"></div><button data-tid="__new">＋ New tree…</button>`;
+  let h = `<div class="tt-label">Switch tree</div>`;
+  h += treesIndex.list.map(t=>`<button data-act="switch" data-tid="${esc(t.id)}"${t.id===treesIndex.cur?' class="cur"':''}>${esc(t.name)}</button>`).join("");
+  h += `<div class="sep"></div>`;
+  h += `<button data-act="new">＋ New tree…</button>`;
+  h += `<button data-act="rename">✎ Rename current</button>`;
+  h += `<button data-act="delete" class="danger">🗑 Delete current</button>`;
+  h += `<div class="sep"></div><div class="tt-label">Load a sample</div>`;
+  h += `<button data-act="sample" data-k="friends">👫 Friends</button>`;
+  h += `<button data-act="sample" data-k="got">🐉 Game of Thrones</button>`;
+  h += `<button data-act="sample" data-k="tata">🏛 Ratan Tata family</button>`;
+  treeTitleDrop.innerHTML=h;
 }
 document.getElementById("treeTitleBtn").onclick=e=>{ e.stopPropagation(); const open=treeTitle.classList.contains("open"); if(!open) buildTreeTitleMenu(); treeTitle.classList.toggle("open"); };
 document.addEventListener("click",()=>treeTitle.classList.remove("open"));
 treeTitleDrop.addEventListener("click",e=>{
-  const b=e.target.closest("button[data-tid]"); if(!b) return;
+  const b=e.target.closest("button[data-act]"); if(!b) return;
   treeTitle.classList.remove("open");
-  const id=b.dataset.tid;
-  if(id==="__new"){ const n=prompt("Name for the new family tree:","New tree"); if(n!==null) newTree(n); }
-  else switchTree(id);
+  const act=b.dataset.act;
+  if(act==="switch") switchTree(b.dataset.tid);
+  else if(act==="new"){ const n=prompt("Name for the new family tree:","New tree"); if(n!==null) newTree(n); }
+  else if(act==="rename"){ const n=prompt("Rename this family tree:",curTreeName()); if(n!==null) renameTree(n); }
+  else if(act==="delete") deleteTree();
+  else if(act==="sample") loadSample(b.dataset.k);
 });
 /* ---------- backups (nightly + on demand, written to disk by serve.py) ---------- */
 const LS_BACKUP="hd.backup";               // { treeId: "YYYY-MM-DD" } last backup date per tree
